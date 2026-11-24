@@ -6,6 +6,7 @@ os.environ["ENVIRONMENT"] = "testing"
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 from app.core.database import Base
 
 
@@ -14,7 +15,8 @@ def test_engine():
     engine = create_engine(
         "sqlite:///:memory:",
         echo=False,
-        connect_args={"check_same_thread": False}
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
     )
     yield engine
 
