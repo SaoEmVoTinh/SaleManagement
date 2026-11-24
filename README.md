@@ -5,6 +5,36 @@ Tài liệu này là **Single Source of Truth (Điểm tra cứu trung tâm)** g
 
 ---
 
+## 🚀 HƯỚNG DẪN CHẠY MÔI TRƯỜNG DEV (WEB & BACKEND)
+
+Hệ thống bao gồm 2 phần độc lập: **Backend API (FastAPI)** và **Frontend Web (React + Vite)**.
+
+### Cách 1: Khởi động Backend API Server (Port 8000)
+Mở cửa sổ Terminal thứ nhất:
+```powershell
+cd d:\FPT\SaleManangment\backend
+python -m uvicorn app.main:app --reload --port 8000
+```
+- **API Documentation (Swagger UI):** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Kiểm tra trạng thái:** [http://localhost:8000/health](http://localhost:8000/health)
+- **Tài khoản quản trị viên mặc định:**
+  - Username: `admin`
+  - Password: `Admin123456!`
+
+### Cách 2: Khởi động Frontend Web App (Port 5173)
+Mở cửa sổ Terminal thứ hai:
+```powershell
+cd d:\FPT\SaleManangment\frontend
+npm run dev
+```
+- **Giao diện Web:** Mở trình duyệt truy cập [http://localhost:5173](http://localhost:5173)
+- Gồm 3 phân hệ trực quan:
+  1. 🛒 **Quầy Bán Hàng (POS Terminal):** Quét mã vạch/tìm hàng, thêm giỏ, tính tổng tiền, thanh toán nhanh.
+  2. 📦 **Quản Lý Hàng Hóa (Inventory):** Danh mục sản phẩm, giá vốn, giá bán, tồn kho thực tế.
+  3. 📊 **Báo Cáo Doanh Thu (BI Dashboard):** Doanh thu, số đơn, biên lợi nhuận gộp.
+
+---
+
 ## ⚡ 1. BẢNG TRA CỨU NHANH: "SỬA GÌ THÌ SỬA Ở ĐÂU?"
 
 | Bạn muốn làm gì? | File / Thư mục cần xem & sửa | Lưu ý kỹ thuật bắt buộc |
