@@ -1,3 +1,8 @@
+import os
+# Ensure tests run against in-memory SQLite without contacting external PostgreSQL
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["ENVIRONMENT"] = "testing"
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -11,20 +16,17 @@ def test_engine():
         echo=False,
         connect_args={"check_same_thread": False}
     )
-    Base.metadata.create_all(bind=engine)
     yield engine
-    Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture(scope="function")
 def db_session(test_engine):
-    connection = test_engine.connect()
-    transaction = connection.begin()
-    Session = sessionmaker(bind=connection)
+    # Re-create all tables for each test function to guarantee isolation
+    Base.metadata.create_all(bind=test_engine)
+    Session = sessionmaker(bind=test_engine)
     session = Session()
 
     yield session
 
     session.close()
-    transaction.rollback()
-    connection.close()
+    Base.metadata.drop_all(bind=test_engine)

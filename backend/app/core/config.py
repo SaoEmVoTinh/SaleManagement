@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     @property
     def sync_database_url(self) -> str:
         if self.DATABASE_URL:
-            # Normalize driver name if needed
             return self.DATABASE_URL
+        if self.ENVIRONMENT in ("development", "testing"):
+            return "sqlite:///./retail_dev.db"
         return (
             f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
