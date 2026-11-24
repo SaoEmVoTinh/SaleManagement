@@ -9,7 +9,7 @@ from app.models.auth import User
 from app.schemas.auth import (
     UserCreate, UserUpdate, UserResponse, RoleResponse, RoleCreate
 )
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import PaginatedResponse, MessageResponse
 
 router = APIRouter()
 
@@ -96,3 +96,18 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return crud_user.soft_delete(db, id=user_id)
+
+
+@router.post("/{user_id}/reset-password", response_model=MessageResponse)
+def reset_user_password(
+    user_id: UUID,
+    new_password: str = Query(..., min_length=6, max_length=128),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Admin reset password for any staff user."""
+    user = crud_user.get(db, id=user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    crud_user.update_password(db, db_user=user, new_password=new_password)
+    return {"message": f"Password for user '{user.username}' reset successfully"}

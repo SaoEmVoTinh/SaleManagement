@@ -51,7 +51,7 @@ def test_health_check(client: TestClient):
 
 
 def test_auth_login_and_me(client: TestClient):
-    """Test user login and fetching current user profile."""
+    """Test user login, fetching profile, and changing password."""
     token = get_admin_token(client)
     headers = {"Authorization": f"Bearer {token}"}
     me_res = client.get("/api/v1/auth/me", headers=headers)
@@ -59,6 +59,30 @@ def test_auth_login_and_me(client: TestClient):
     user_info = me_res.json()
     assert user_info["username"] == "admin"
     assert user_info["email"] == "admin@retailstore.vn"
+
+    # Test Change Password
+    change_res = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "Admin123456!", "new_password": "NewAdminPass2026!"},
+        headers=headers
+    )
+    assert change_res.status_code == 200
+    assert change_res.json()["message"] == "Password updated successfully"
+
+    # Verify login with new password works
+    new_login_res = client.post(
+        "/api/v1/auth/login/json",
+        json={"username": "admin", "password": "NewAdminPass2026!"}
+    )
+    assert new_login_res.status_code == 200
+
+    # Revert back to original password for other tests
+    new_headers = {"Authorization": f"Bearer {new_login_res.json()['access_token']}"}
+    client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "NewAdminPass2026!", "new_password": "Admin123456!"},
+        headers=new_headers
+    )
 
 
 def test_categories_api(client: TestClient):
