@@ -98,7 +98,7 @@ def seed_database(db: Session = None) -> None:
             if not admin_user:
                 admin_user = User(
                     username="admin",
-                    email="admin@retail.local",
+                    email="admin@retailstore.vn",
                     hashed_password=get_password_hash("Admin123456!"),
                     full_name="System Administrator",
                     role_id=admin_role.id,

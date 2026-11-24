@@ -59,7 +59,7 @@ def test_auth_login_and_me(client: TestClient):
     assert me_res.status_code == 200
     user_info = me_res.json()
     assert user_info["username"] == "admin"
-    assert user_info["email"] == "admin@retail.local"
+    assert user_info["email"] == "admin@retailstore.vn"
 
 
 def test_products_api(client: TestClient):
