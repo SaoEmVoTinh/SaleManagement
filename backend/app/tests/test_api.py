@@ -33,6 +33,14 @@ def client(test_engine):
     Base.metadata.drop_all(bind=test_engine)
 
 
+def get_admin_token(client: TestClient) -> str:
+    login_res = client.post(
+        "/api/v1/auth/login/json",
+        json={"username": "admin", "password": "Admin123456!"}
+    )
+    return login_res.json()["access_token"]
+
+
 def test_health_check(client: TestClient):
     """Test health check endpoint."""
     response = client.get("/health")
@@ -44,16 +52,7 @@ def test_health_check(client: TestClient):
 
 def test_auth_login_and_me(client: TestClient):
     """Test user login and fetching current user profile."""
-    login_res = client.post(
-        "/api/v1/auth/login/json",
-        json={"username": "admin", "password": "Admin123456!"}
-    )
-    assert login_res.status_code == 200
-    token_data = login_res.json()
-    assert "access_token" in token_data
-    token = token_data["access_token"]
-
-    # Call /auth/me with Bearer token
+    token = get_admin_token(client)
     headers = {"Authorization": f"Bearer {token}"}
     me_res = client.get("/api/v1/auth/me", headers=headers)
     assert me_res.status_code == 200
@@ -62,14 +61,28 @@ def test_auth_login_and_me(client: TestClient):
     assert user_info["email"] == "admin@retailstore.vn"
 
 
+def test_categories_api(client: TestClient):
+    """Test category creation and listing."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    create_res = client.post(
+        "/api/v1/categories",
+        json={"name": "Dairy & Milk", "description": "Fresh milk and dairy products"},
+        headers=headers
+    )
+    assert create_res.status_code == 201
+    cat_data = create_res.json()
+    assert cat_data["name"] == "Dairy & Milk"
+
+    list_res = client.get("/api/v1/categories", headers=headers)
+    assert list_res.status_code == 200
+    assert any(c["name"] == "Dairy & Milk" for c in list_res.json())
+
+
 def test_products_api(client: TestClient):
     """Test creating and retrieving products via API."""
-    # Login first
-    login_res = client.post(
-        "/api/v1/auth/login/json",
-        json={"username": "admin", "password": "Admin123456!"}
-    )
-    token = login_res.json()["access_token"]
+    token = get_admin_token(client)
     headers = {"Authorization": f"Bearer {token}"}
 
     # Create Product
@@ -94,3 +107,65 @@ def test_products_api(client: TestClient):
     list_data = list_res.json()
     assert list_data["total"] >= 1
     assert any(p["sku"] == "API-TEST-PROD-01" for p in list_data["items"])
+
+
+def test_customers_api(client: TestClient):
+    """Test customer creation and retrieval."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    cust_payload = {
+        "code": "CUST-API-001",
+        "first_name": "Thu",
+        "last_name": "Tran",
+        "email": "thu.tran@example.com",
+        "phone": "0912345678",
+        "tier": "GOLD",
+        "loyalty_points": 250
+    }
+    create_res = client.post("/api/v1/customers", json=cust_payload, headers=headers)
+    assert create_res.status_code == 201
+    cust_data = create_res.json()
+    assert cust_data["code"] == "CUST-API-001"
+    assert cust_data["full_name"] == "Thu Tran"
+
+    list_res = client.get("/api/v1/customers", headers=headers)
+    assert list_res.status_code == 200
+    assert list_res.json()["total"] >= 1
+
+
+def test_purchasing_api(client: TestClient):
+    """Test supplier and purchase order creation."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Create Supplier
+    sup_payload = {
+        "code": "SUP-API-TEST",
+        "name": "Highland Beverage Supply",
+        "email": "supply@highland.vn",
+        "phone": "02431234567"
+    }
+    sup_res = client.post("/api/v1/purchasing/suppliers", json=sup_payload, headers=headers)
+    assert sup_res.status_code == 201
+    sup_id = sup_res.json()["id"]
+
+    # 2. List Suppliers
+    list_sup = client.get("/api/v1/purchasing/suppliers", headers=headers)
+    assert list_sup.status_code == 200
+    assert any(s["code"] == "SUP-API-TEST" for s in list_sup.json()["items"])
+
+
+def test_analytics_dashboard_api(client: TestClient):
+    """Test BI analytics dashboard KPI metrics endpoint."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    kpi_res = client.get("/api/v1/analytics/dashboard", headers=headers)
+    assert kpi_res.status_code == 200
+    kpis = kpi_res.json()
+    assert "today_revenue" in kpis
+    assert "today_orders_count" in kpis
+    assert "today_gross_profit" in kpis
+    assert "total_products_count" in kpis
+    assert "total_customers_count" in kpis

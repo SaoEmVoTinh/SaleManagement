@@ -16,6 +16,18 @@ from app.schemas.sales import (
     ReturnItemCreate, ReturnItemResponse,
     ReturnCreate, ReturnResponse
 )
+from app.schemas.crm import (
+    CustomerBase, CustomerCreate, CustomerUpdate, CustomerResponse,
+    CustomerInteractionCreate, CustomerInteractionResponse
+)
+from app.schemas.purchasing import (
+    SupplierBase, SupplierCreate, SupplierUpdate, SupplierResponse,
+    PurchaseOrderItemCreate, PurchaseOrderItemResponse,
+    PurchaseOrderCreate, PurchaseOrderResponse, POReceiveRequest
+)
+from app.schemas.analytics import (
+    DashboardKPIs, TopSellingProduct, DailySalesTrend
+)
 
 __all__ = [
     "PaginationParams",
@@ -34,5 +46,14 @@ __all__ = [
     "SalesOrderItemCreate", "SalesOrderItemResponse",
     "SalesOrderCreate", "SalesOrderResponse",
     "ReturnItemCreate", "ReturnItemResponse",
-    "ReturnCreate", "ReturnResponse"
+    "ReturnCreate", "ReturnResponse",
+    # CRM
+    "CustomerBase", "CustomerCreate", "CustomerUpdate", "CustomerResponse",
+    "CustomerInteractionCreate", "CustomerInteractionResponse",
+    # Purchasing
+    "SupplierBase", "SupplierCreate", "SupplierUpdate", "SupplierResponse",
+    "PurchaseOrderItemCreate", "PurchaseOrderItemResponse",
+    "PurchaseOrderCreate", "PurchaseOrderResponse", "POReceiveRequest",
+    # Analytics
+    "DashboardKPIs", "TopSellingProduct", "DailySalesTrend"
 ]
