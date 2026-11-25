@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.crud.base import CRUDBase
 from app.models.sales import (
-    SalesOrder, SalesOrderItem, Return, ReturnItem, OrderStatus, PaymentMethod, ReturnStatus
+    SalesOrder, SalesOrderItem, Return, ReturnItem, Payment, OrderStatus, PaymentMethod, ReturnStatus
 )
 from app.models.inventory import Product, Inventory, InventoryTransaction, InvTransactionType
 from app.schemas.sales import SalesOrderCreate, ReturnCreate
@@ -104,6 +104,18 @@ class CRUDSalesOrder(CRUDBase[SalesOrder, SalesOrderCreate, SalesOrderCreate]):
         db_order.subtotal = subtotal_sum
         db_order.tax_amount = tax_sum
         db_order.total_amount = max(Decimal("0.00"), subtotal_sum - order_in.discount_amount + tax_sum)
+
+        if db_order.total_amount > Decimal("0.00"):
+            db.add(
+                Payment(
+                    order_id=db_order.id,
+                    method=order_in.payment_method,
+                    amount=db_order.total_amount,
+                    reference=order_in.payment_reference,
+                    status="CAPTURED",
+                    created_by=cashier_id,
+                )
+            )
 
         db.commit()
         db.refresh(db_order)

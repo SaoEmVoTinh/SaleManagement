@@ -95,6 +95,7 @@ class Inventory(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "inventory"
 
     product_id = Column(GUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    variant_id = Column(GUID, ForeignKey("product_variants.id", ondelete="RESTRICT"), nullable=True, index=True)
     location_id = Column(GUID, ForeignKey("storage_locations.id", ondelete="RESTRICT"), nullable=False, index=True)
     quantity_on_hand = Column(Integer, default=0, server_default=text("0"), nullable=False)
     quantity_reserved = Column(Integer, default=0, server_default=text("0"), nullable=False)  # reserved for pending orders
@@ -107,7 +108,8 @@ class Inventory(Base, UUIDMixin, TimestampMixin):
     location = relationship("StorageLocation", back_populates="inventory_records")
 
     __table_args__ = (
-        UniqueConstraint("product_id", "location_id", name="uq_inventory_product_location"),
+        Index("uq_inventory_prod_loc_no_variant", "product_id", "location_id", unique=True, postgresql_where=text("variant_id IS NULL"), sqlite_where=text("variant_id IS NULL")),
+        Index("uq_inventory_prod_loc_variant", "product_id", "location_id", "variant_id", unique=True, postgresql_where=text("variant_id IS NOT NULL"), sqlite_where=text("variant_id IS NOT NULL")),
         CheckConstraint("quantity_on_hand >= 0", name="ck_inventory_qty_on_hand_non_negative"),
         CheckConstraint("quantity_reserved >= 0", name="ck_inventory_qty_reserved_non_negative"),
         CheckConstraint("quantity_reserved <= quantity_on_hand", name="ck_inventory_qty_reserved_lte_on_hand"),

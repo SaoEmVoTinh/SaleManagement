@@ -82,6 +82,7 @@ class SalesOrderItem(Base, UUIDMixin):
 
     order_id = Column(GUID, ForeignKey("sales_orders.id", ondelete="CASCADE"), nullable=False, index=True)
     product_id = Column(GUID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
+    variant_id = Column(GUID, ForeignKey("product_variants.id", ondelete="RESTRICT"), nullable=True, index=True)
     quantity = Column(Integer, nullable=False)
     unit_price = Column(Numeric(12, 2), nullable=False)
     unit_cost = Column(Numeric(12, 2), nullable=False)  # capture cost at sale time for margin reporting
@@ -193,4 +194,25 @@ class OrderPromotion(Base, UUIDMixin):
     __table_args__ = (
         UniqueConstraint("order_id", "promotion_id", name="uq_order_promotions_order_promo"),
         CheckConstraint("discount_applied >= 0", name="ck_order_promotions_discount_non_negative"),
+    )
+
+
+class Payment(Base, UUIDMixin):
+    __tablename__ = "payments"
+
+    order_id = Column(GUID, ForeignKey("sales_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    method = Column(
+        SQLEnum(PaymentMethod, name="payment_method"),
+        nullable=False,
+    )
+    amount = Column(Numeric(12, 2), nullable=False)
+    reference = Column(String(100), nullable=True)
+    status = Column(String(20), default="CAPTURED", server_default=text("'CAPTURED'"), nullable=False)
+    paid_at = Column(DateTime(timezone=True), default=utc_now, server_default=text("now()"), nullable=False, index=True)
+    created_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    order = relationship("SalesOrder")
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_payments_amount_positive"),
     )

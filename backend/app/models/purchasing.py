@@ -78,6 +78,7 @@ class PurchaseOrderItem(Base, UUIDMixin):
 
     po_id = Column(GUID, ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
     product_id = Column(GUID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
+    variant_id = Column(GUID, ForeignKey("product_variants.id", ondelete="RESTRICT"), nullable=True, index=True)
     quantity_ordered = Column(Integer, nullable=False)
     quantity_received = Column(Integer, default=0, server_default=text("0"), nullable=False)
     unit_cost = Column(Numeric(12, 2), nullable=False)
