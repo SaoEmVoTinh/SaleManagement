@@ -300,3 +300,104 @@ def test_warehouse_etl_api(client: TestClient):
     assert client.get("/api/v1/warehouse/marts/daily-sales", headers=headers).status_code == 200
     assert client.get("/api/v1/warehouse/marts/product-performance", headers=headers).status_code == 200
     assert client.get("/api/v1/warehouse/marts/customer-ltv", headers=headers).status_code == 200
+
+
+def test_pos_customer_phone_lookup_and_checkout(client: TestClient):
+    """Test customer lookup by raw/normalized phone and POS checkout via customer_phone."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Create customer with phone
+    cust_res = client.post(
+        "/api/v1/customers",
+        json={
+            "code": "CUST-PHONE-001",
+            "first_name": "Binh",
+            "last_name": "Le",
+            "phone": "0912345678",
+            "tier": "SILVER",
+        },
+        headers=headers,
+    )
+    assert cust_res.status_code == 201
+    cust_id = cust_res.json()["id"]
+
+    # 2. Lookup by exact raw phone and by +84 normalized format
+    lookup_raw = client.get("/api/v1/customers/lookup", params={"phone": "0912345678"}, headers=headers)
+    assert lookup_raw.status_code == 200
+    assert lookup_raw.json()["id"] == cust_id
+
+    lookup_norm = client.get("/api/v1/customers/lookup", params={"phone": "+84 912 345 678"}, headers=headers)
+    assert lookup_norm.status_code == 200
+    assert lookup_norm.json()["id"] == cust_id
+
+    # 3. Lookup missing phone -> 404
+    lookup_missing = client.get("/api/v1/customers/lookup", params={"phone": "0999999999"}, headers=headers)
+    assert lookup_missing.status_code == 404
+
+    # 4. Prepare location, product, and stock for POS order
+    loc_res = client.post(
+        "/api/v1/inventory/locations",
+        json={"code": "LOC-POS-01", "name": "Cua hang 1", "type": "STORE"},
+        headers=headers,
+    )
+    assert loc_res.status_code == 201
+    loc_id = loc_res.json()["id"]
+
+    prod_res = client.post(
+        "/api/v1/products",
+        json={
+            "sku": "POS-PHONE-SKU-01",
+            "name": "Tra sua tran chau",
+            "unit_of_measure": "cup",
+            "cost_price": "15000.00",
+            "selling_price": "35000.00",
+            "tax_rate": "0.1000",
+        },
+        headers=headers,
+    )
+    assert prod_res.status_code == 201
+    prod_id = prod_res.json()["id"]
+
+    adj_res = client.post(
+        "/api/v1/inventory/adjust",
+        json={
+            "product_id": prod_id,
+            "location_id": loc_id,
+            "adjustment_type": "RECEIPT",
+            "quantity_change": 10,
+            "reason": "Initial stock for POS test",
+        },
+        headers=headers,
+    )
+    assert adj_res.status_code == 200
+
+    # 5. Checkout with unknown customer_phone -> 400
+    bad_order = client.post(
+        "/api/v1/sales/orders",
+        json={
+            "location_id": loc_id,
+            "customer_phone": "0999999999",
+            "payment_method": "CASH",
+            "items": [{"product_id": prod_id, "quantity": 1, "unit_price": "35000.00", "tax_rate": "0.1000"}],
+        },
+        headers=headers,
+    )
+    assert bad_order.status_code == 400
+
+    # 6. Checkout with valid customer_phone -> 201 and attaches customer
+    ok_order = client.post(
+        "/api/v1/sales/orders",
+        json={
+            "location_id": loc_id,
+            "customer_phone": "+84912345678",
+            "payment_method": "CASH",
+            "items": [{"product_id": prod_id, "quantity": 2, "unit_price": "35000.00", "tax_rate": "0.1000"}],
+        },
+        headers=headers,
+    )
+    assert ok_order.status_code == 201
+    order_data = ok_order.json()
+    assert order_data["customer_id"] == cust_id
+    assert order_data["customer"]["phone"] == "0912345678"
+    assert order_data["customer"]["full_name"] == "Binh Le"

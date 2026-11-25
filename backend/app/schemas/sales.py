@@ -38,6 +38,7 @@ class SalesOrderItemResponse(BaseModel):
 # ==============================================================================
 class SalesOrderCreate(BaseModel):
     customer_id: Optional[UUID] = None
+    customer_phone: Optional[str] = Field(None, max_length=50)
     location_id: Optional[UUID] = None  # Storage location where inventory is deducted
     payment_method: PaymentMethod = PaymentMethod.CASH
     payment_reference: Optional[str] = Field(None, max_length=100)

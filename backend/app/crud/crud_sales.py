@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import select, func, or_
 from app.crud.base import CRUDBase
+from app.crud.crud_crm import crud_customer
 from app.models.crm import Customer
 from app.models.sales import (
     SalesOrder, SalesOrderItem, Return, ReturnItem, Payment, OrderStatus, PaymentMethod, ReturnStatus
@@ -83,9 +84,18 @@ class CRUDSalesOrder(CRUDBase[SalesOrder, SalesOrderCreate, SalesOrderCreate]):
         subtotal_sum = Decimal("0.00")
         tax_sum = Decimal("0.00")
 
+        resolved_customer_id = order_in.customer_id
+        if not resolved_customer_id and order_in.customer_phone and order_in.customer_phone.strip():
+            matched_customer = crud_customer.get_by_phone_any(db, phone=order_in.customer_phone)
+            if not matched_customer:
+                raise ValueError(
+                    f"Không tìm thấy khách hàng với số điện thoại '{order_in.customer_phone.strip()}'"
+                )
+            resolved_customer_id = matched_customer.id
+
         db_order = SalesOrder(
             order_number=order_number,
-            customer_id=order_in.customer_id,
+            customer_id=resolved_customer_id,
             cashier_id=cashier_id,
             location_id=order_in.location_id,
             status=OrderStatus.COMPLETED,

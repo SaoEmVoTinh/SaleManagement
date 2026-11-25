@@ -58,6 +58,22 @@ def create_customer(
     return crud_customer.create(db, obj_in=customer_in)
 
 
+@router.get("/lookup", response_model=CustomerResponse)
+def lookup_customer_by_phone(
+    phone: str = Query(..., min_length=3, max_length=50),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_crm_staff),
+) -> Any:
+    """Lookup active customer by phone number (exact or normalized)."""
+    customer = crud_customer.get_by_phone_any(db, phone=phone)
+    if not customer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy khách hàng với số điện thoại '{phone}'",
+        )
+    return customer
+
+
 @router.get("/{customer_id}", response_model=CustomerResponse)
 def get_customer(
     customer_id: UUID,

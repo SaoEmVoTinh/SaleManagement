@@ -75,6 +75,18 @@ class CRUDCustomer(CRUDBase[Customer, CustomerCreate, CustomerUpdate]):
         stmt = select(Customer).where(Customer.phone == phone, Customer.is_deleted == False)
         return db.scalars(stmt).first()
 
+    def get_by_phone_any(self, db: Session, *, phone: str) -> Optional[Customer]:
+        """Lookup active customer by raw phone or E.164 normalized phone."""
+        raw = phone.strip()
+        if not raw:
+            return None
+        norm = normalize_phone(raw)
+        cond = Customer.phone == raw
+        if norm:
+            cond = or_(Customer.phone == raw, Customer.phone_normalized == norm)
+        stmt = select(Customer).where(cond, Customer.is_deleted == False)
+        return db.scalars(stmt).first()
+
     def add_loyalty_points(
         self, db: Session, *, customer_id: UUID, points: int
     ) -> Optional[Customer]:

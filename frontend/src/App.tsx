@@ -610,16 +610,18 @@ function StockAdjustDialog({
 }
 
 function CustomerCreateDialog({
+  initialPhone = '',
   onClose,
   onSaved,
 }: {
+  initialPhone?: string;
   onClose: () => void;
-  onSaved: (msg: string) => void;
+  onSaved: (msg: string, created?: CustomerRecord) => void;
 }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => `CUST-${Math.floor(1000 + Math.random() * 9000)}`);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(initialPhone);
   const [email, setEmail] = useState('');
   const [tier, setTier] = useState('BRONZE');
   const [busy, setBusy] = useState(false);
@@ -630,7 +632,7 @@ function CustomerCreateDialog({
     setBusy(true);
     setError('');
     try {
-      await api.post('/customers', {
+      const res = await api.post<CustomerRecord>('/customers', {
         code: code.trim(),
         first_name: firstName.trim(),
         last_name: lastName.trim(),
@@ -638,7 +640,7 @@ function CustomerCreateDialog({
         email: email.trim() || null,
         tier,
       });
-      onSaved(`Đã thêm khách hàng ${firstName.trim()} ${lastName.trim()}.`);
+      onSaved(`Đã thêm khách hàng ${firstName.trim()} ${lastName.trim()}.`, res.data);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -704,7 +706,10 @@ export default function App() {
   const [stockRecords, setStockRecords] = useState<InventoryRecord[]>([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [selectedLocationId, setSelectedLocationId] = useState('');
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [posCustomerPhone, setPosCustomerPhone] = useState('');
+  const [posMatchedCustomer, setPosMatchedCustomer] = useState<CustomerRecord | null>(null);
+  const [posCustomerNotFound, setPosCustomerNotFound] = useState(false);
+  const [posLookupBusy, setPosLookupBusy] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -963,6 +968,34 @@ export default function App() {
     });
   };
 
+  const lookupPosCustomerByPhone = async () => {
+    const phone = posCustomerPhone.trim();
+    if (!phone) {
+      setPosMatchedCustomer(null);
+      setPosCustomerNotFound(false);
+      return;
+    }
+    setPosLookupBusy(true);
+    setPageError('');
+    try {
+      const response = await api.get<CustomerRecord>('/customers/lookup', {
+        params: { phone },
+      });
+      setPosMatchedCustomer(response.data);
+      setPosCustomerNotFound(false);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
+        setPosMatchedCustomer(null);
+        setPosCustomerNotFound(true);
+      } else {
+        setPageError(getErrorMessage(error));
+      }
+    } finally {
+      setPosLookupBusy(false);
+    }
+  };
+
   const checkout = async () => {
     if (!selectedLocationId) {
       setPageError('Chọn kho xuất hàng trước khi thanh toán.');
@@ -974,7 +1007,8 @@ export default function App() {
     try {
       const response = await api.post<SalesOrderResult>('/sales/orders', {
         location_id: selectedLocationId,
-        customer_id: selectedCustomerId || null,
+        customer_id: posMatchedCustomer?.id ?? null,
+        customer_phone: posMatchedCustomer ? null : (posCustomerPhone.trim() || null),
         payment_method: paymentMethod,
         items: cartItems.map(({ product, quantity }) => ({
           product_id: product.id,
@@ -985,7 +1019,9 @@ export default function App() {
         })),
       });
       setCart({});
-      setSelectedCustomerId('');
+      setPosCustomerPhone('');
+      setPosMatchedCustomer(null);
+      setPosCustomerNotFound(false);
       setNotice(`Thanh toán thành công · ${response.data.order_number} · ${formatCurrency(response.data.total_amount)}`);
       setReloadKey((key) => key + 1);
     } catch (error) {
@@ -1219,10 +1255,67 @@ export default function App() {
                 </div>
                 <div className="checkout-summary">
                   <div><span>Tạm tính (gồm thuế)</span><strong>{formatCurrency(cartTotal)}</strong></div>
-                  <label className="payment-select"><span>Khách hàng</span><select value={selectedCustomerId} onChange={(event) => setSelectedCustomerId(event.target.value)}>
-                    <option value="">Khách lẻ (Không lưu hồ sơ)</option>
-                    {customers.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.phone || c.code})</option>)}
-                  </select></label>
+                  <div className="payment-select">
+                    <span>Khách hàng (SĐT)</span>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <input
+                        type="tel"
+                        placeholder="Nhập SĐT khách (để trống = khách lẻ)"
+                        value={posCustomerPhone}
+                        onChange={(event) => {
+                          setPosCustomerPhone(event.target.value);
+                          if (posMatchedCustomer) setPosMatchedCustomer(null);
+                          if (posCustomerNotFound) setPosCustomerNotFound(false);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            void lookupPosCustomerByPhone();
+                          }
+                        }}
+                        onBlur={() => {
+                          if (posCustomerPhone.trim() && !posMatchedCustomer) {
+                            void lookupPosCustomerByPhone();
+                          }
+                        }}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="ghost"
+                        disabled={posLookupBusy || !posCustomerPhone.trim()}
+                        onClick={() => void lookupPosCustomerByPhone()}
+                      >
+                        {posLookupBusy ? '...' : 'Tìm'}
+                      </button>
+                    </div>
+                    {posMatchedCustomer && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.35rem', padding: '0.35rem 0.5rem', borderRadius: '6px', background: 'var(--bg-soft, #f3f6f4)', fontSize: '0.85rem' }}>
+                        <span>
+                          <strong>{posMatchedCustomer.full_name}</strong> ({posMatchedCustomer.code}) · {posMatchedCustomer.tier} · {posMatchedCustomer.loyalty_points} điểm
+                        </span>
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() => {
+                            setPosCustomerPhone('');
+                            setPosMatchedCustomer(null);
+                            setPosCustomerNotFound(false);
+                          }}
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    )}
+                    {posCustomerNotFound && posCustomerPhone.trim() && !posMatchedCustomer && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.35rem', fontSize: '0.85rem', color: 'var(--warn, #b45309)' }}>
+                        <span>Chưa có khách với SĐT này.</span>
+                        <button type="button" className="ghost" onClick={() => setCustomerDialog(true)}>
+                          + Tạo nhanh KH
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <label className="payment-select"><span>Phương thức thanh toán</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}>
                     <option value="CASH">Tiền mặt</option>
                     <option value="CREDIT_CARD">Thẻ tín dụng</option>
@@ -1496,10 +1589,16 @@ export default function App() {
       )}
       {customerDialog && (
         <CustomerCreateDialog
+          initialPhone={page === 'pos' ? posCustomerPhone.trim() : ''}
           onClose={() => setCustomerDialog(false)}
-          onSaved={(msg) => {
+          onSaved={(msg, created) => {
             setCustomerDialog(false);
             setNotice(msg);
+            if (page === 'pos' && created) {
+              setPosMatchedCustomer(created);
+              setPosCustomerPhone(created.phone || posCustomerPhone);
+              setPosCustomerNotFound(false);
+            }
             setReloadKey((k) => k + 1);
           }}
         />
