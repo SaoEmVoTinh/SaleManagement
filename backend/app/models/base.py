@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Boolean, ForeignKey
+from sqlalchemy import Column, DateTime, Boolean, text
 from app.core.database import Base, GUID
 
 
@@ -10,7 +10,13 @@ def utc_now():
 
 class UUIDMixin:
     """Mixin for UUID primary key."""
-    id = Column(GUID, primary_key=True, default=uuid.uuid4, nullable=False)
+    id = Column(
+        GUID,
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+        nullable=False,
+    )
 
 
 class TimestampMixin:
@@ -18,11 +24,13 @@ class TimestampMixin:
     created_at = Column(
         DateTime(timezone=True),
         default=utc_now,
+        server_default=text("now()"),
         nullable=False,
     )
     updated_at = Column(
         DateTime(timezone=True),
         default=utc_now,
+        server_default=text("now()"),
         onupdate=utc_now,
         nullable=False,
     )
@@ -30,7 +38,13 @@ class TimestampMixin:
 
 class SoftDeleteMixin:
     """Mixin for soft-delete functionality."""
-    is_deleted = Column(Boolean, default=False, nullable=False, index=True)
+    is_deleted = Column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+        index=True,
+    )
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
     def soft_delete(self):

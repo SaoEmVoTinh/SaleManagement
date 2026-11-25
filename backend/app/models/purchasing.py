@@ -2,7 +2,7 @@ import enum
 from datetime import datetime, date, timezone
 from sqlalchemy import (
     Column, String, Text, Boolean, Numeric, Integer, Date, DateTime,
-    ForeignKey, Enum as SQLEnum, Index
+    ForeignKey, Enum as SQLEnum, Index, CheckConstraint, text
 )
 from sqlalchemy.orm import relationship
 from app.core.database import Base, GUID
@@ -21,20 +21,22 @@ class POStatus(str, enum.Enum):
 class Supplier(Base, UUIDMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "suppliers"
 
-    code = Column(String(32), unique=True, nullable=False, index=True)
+    code = Column(String(32), nullable=False)
     name = Column(String(200), nullable=False, index=True)
     contact_person = Column(String(100), nullable=True)
     email = Column(String(255), nullable=True)
     phone = Column(String(50), nullable=True)
     address = Column(String(255), nullable=True)
-    payment_terms = Column(String(50), default="NET30", nullable=False)  # NET15, NET30, NET60, COD
-    is_active = Column(Boolean, default=True, nullable=False)
+    payment_terms = Column(String(50), default="NET30", server_default=text("'NET30'"), nullable=False)  # NET15, NET30, NET60, COD
+    is_active = Column(Boolean, default=True, server_default=text("true"), nullable=False)
 
     # Relationships
     purchase_orders = relationship("PurchaseOrder", back_populates="supplier")
 
     __table_args__ = (
         Index("ix_suppliers_active_not_deleted", "is_active", "is_deleted"),
+        Index("uq_suppliers_code_active", "code", unique=True, postgresql_where=text("is_deleted = false"), sqlite_where=text("is_deleted = 0")),
+        CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_suppliers_soft_delete_consistency"),
     )
 
 
@@ -46,15 +48,21 @@ class PurchaseOrder(Base, UUIDMixin, TimestampMixin):
     status = Column(
         SQLEnum(POStatus, name="po_status"),
         default=POStatus.DRAFT,
+        server_default=text("'DRAFT'::po_status"),
         nullable=False,
         index=True
     )
-    order_date = Column(Date, default=date.today, nullable=False)
+    order_date = Column(
+        Date,
+        default=date.today,
+        server_default=text("(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date"),
+        nullable=False
+    )
     expected_date = Column(Date, nullable=True)
     received_date = Column(Date, nullable=True)
-    total_amount = Column(Numeric(12, 2), default=0.00, nullable=False)
+    total_amount = Column(Numeric(12, 2), default=0.00, server_default=text("0.00"), nullable=False)
     notes = Column(Text, nullable=True)
-    created_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Relationships
     supplier = relationship("Supplier", back_populates="purchase_orders")
@@ -67,10 +75,16 @@ class PurchaseOrderItem(Base, UUIDMixin):
     po_id = Column(GUID, ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
     product_id = Column(GUID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
     quantity_ordered = Column(Integer, nullable=False)
-    quantity_received = Column(Integer, default=0, nullable=False)
+    quantity_received = Column(Integer, default=0, server_default=text("0"), nullable=False)
     unit_cost = Column(Numeric(12, 2), nullable=False)
     subtotal = Column(Numeric(12, 2), nullable=False)
 
     # Relationships
     purchase_order = relationship("PurchaseOrder", back_populates="items")
     product = relationship("Product")
+
+    __table_args__ = (
+        CheckConstraint("quantity_ordered > 0", name="ck_purchase_order_items_qty_ordered_positive"),
+        CheckConstraint("quantity_received >= 0", name="ck_purchase_order_items_qty_received_non_negative"),
+        CheckConstraint("quantity_received <= quantity_ordered", name="ck_purchase_order_items_qty_received_lte_ordered"),
+    )
