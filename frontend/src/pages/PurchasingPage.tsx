@@ -5,6 +5,7 @@ import {
   LoaderCircle,
   PackageCheck,
   Plus,
+  Trash2,
   Truck,
   X,
 } from 'lucide-react';
@@ -70,12 +71,14 @@ const PO_STATUS_LABELS: Record<string, string> = {
 export function PurchasingPage({
   products,
   locations,
+  isAdmin = false,
   onNotice,
   onError,
   onDataChanged,
 }: {
   products: ProductBrief[];
   locations: StorageLocation[];
+  isAdmin?: boolean;
   onNotice: (msg: string) => void;
   onError: (msg: string) => void;
   onDataChanged: () => void;
@@ -305,15 +308,38 @@ export function PurchasingPage({
                     </span>
                   </td>
                   <td>
-                    {po.status !== 'RECEIVED' && po.status !== 'CANCELLED' && (
-                      <button
-                        className="button button-light stock-view-button"
-                        type="button"
-                        onClick={() => setReceivePo(po)}
-                      >
-                        <PackageCheck size={15} /> Nhập kho
-                      </button>
-                    )}
+                    <div className="row-actions">
+                      {po.status !== 'RECEIVED' && po.status !== 'CANCELLED' && (
+                        <button
+                          className="button button-light stock-view-button"
+                          type="button"
+                          onClick={() => setReceivePo(po)}
+                        >
+                          <PackageCheck size={15} /> Nhập kho
+                        </button>
+                      )}
+                      {isAdmin && (
+                        <button
+                          className="icon-button danger-action"
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Xóa đơn nhập "${po.po_number}"?`)) return;
+                            try {
+                              await api.delete(`/purchasing/orders/${po.id}`);
+                              setOrders((current) => current.filter((item) => item.id !== po.id));
+                              onNotice(`Đã xóa đơn nhập ${po.po_number}.`);
+                              onDataChanged();
+                            } catch (err) {
+                              onError(getErrorMessage(err));
+                            }
+                          }}
+                          aria-label={`Xóa ${po.po_number}`}
+                          title="Xóa đơn nhập"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -338,6 +364,7 @@ export function PurchasingPage({
                 <th>SỐ ĐIỆN THOẠI</th>
                 <th>EMAIL</th>
                 <th>ĐIỀU KHOẢN</th>
+                {isAdmin && <th />}
               </tr>
             </thead>
             <tbody>
@@ -349,11 +376,34 @@ export function PurchasingPage({
                   <td>{sup.phone || '—'}</td>
                   <td>{sup.email || '—'}</td>
                   <td><span className="tier-badge">{sup.payment_terms}</span></td>
+                  {isAdmin && (
+                    <td>
+                      <button
+                        className="icon-button danger-action"
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Xóa nhà cung cấp "${sup.name}" (${sup.code})?`)) return;
+                          try {
+                            await api.delete(`/purchasing/suppliers/${sup.id}`);
+                            setSuppliers((current) => current.filter((item) => item.id !== sup.id));
+                            onNotice(`Đã xóa nhà cung cấp ${sup.name}.`);
+                            onDataChanged();
+                          } catch (err) {
+                            onError(getErrorMessage(err));
+                          }
+                        }}
+                        aria-label={`Xóa ${sup.name}`}
+                        title="Xóa nhà cung cấp"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {suppliers.length === 0 && (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={isAdmin ? 7 : 6}>
                     <div className="empty-state">Chưa có nhà cung cấp nào.</div>
                   </td>
                 </tr>

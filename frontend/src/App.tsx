@@ -924,6 +924,8 @@ export default function App() {
     setNotice(productDialog ? 'Đã cập nhật sản phẩm.' : 'Đã tạo sản phẩm mới.');
   };
 
+  const isAdmin = user?.role?.name === 'ADMIN';
+
   const deleteProduct = async (product: Product) => {
     if (!window.confirm(`Ngừng kinh doanh sản phẩm "${product.name}"?`)) return;
     try {
@@ -945,6 +947,40 @@ export default function App() {
     }
     setCategoryDialog(undefined);
     setNotice(categoryDialog ? 'Đã cập nhật danh mục.' : 'Đã tạo danh mục mới.');
+  };
+
+  const deleteCategory = async (category: Category) => {
+    if (!window.confirm(`Xóa danh mục "${category.name}"?`)) return;
+    try {
+      await api.delete(`/categories/${category.id}`);
+      setCategories((current) => current.filter((item) => item.id !== category.id));
+      setNotice(`Đã xóa danh mục "${category.name}".`);
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
+  };
+
+  const deleteCustomer = async (customer: CustomerRecord) => {
+    if (!window.confirm(`Xóa khách hàng "${customer.full_name}" (${customer.code})?`)) return;
+    try {
+      await api.delete(`/customers/${customer.id}`);
+      setCustomers((current) => current.filter((item) => item.id !== customer.id));
+      setCustomerTotal((current) => Math.max(0, current - 1));
+      setNotice(`Đã xóa khách hàng "${customer.full_name}".`);
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
+  };
+
+  const deleteStaffUser = async (staffUser: User) => {
+    if (!window.confirm(`Xóa tài khoản nhân viên "${staffUser.full_name}" (${staffUser.username})?`)) return;
+    try {
+      await api.delete(`/users/${staffUser.id}`);
+      setStaffUsers((current) => current.filter((item) => item.id !== staffUser.id));
+      setNotice(`Đã xóa tài khoản "${staffUser.username}".`);
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
   };
 
   const createStaff = async (payload: StaffCreatePayload) => {
@@ -1387,6 +1423,7 @@ export default function App() {
           {!loading && page === 'orders' && (
             <OrdersPage
               locations={locations}
+              isAdmin={isAdmin}
               onNotice={(msg) => setNotice(msg)}
               onError={(msg) => setPageError(msg)}
               onDataChanged={() => setReloadKey((k) => k + 1)}
@@ -1397,6 +1434,7 @@ export default function App() {
             <PurchasingPage
               products={products}
               locations={locations}
+              isAdmin={isAdmin}
               onNotice={(msg) => setNotice(msg)}
               onError={(msg) => setPageError(msg)}
               onDataChanged={() => setReloadKey((k) => k + 1)}
@@ -1433,7 +1471,7 @@ export default function App() {
               </div>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>MÃ KHÁCH HÀNG</th><th>HỌ VÀ TÊN</th><th>SỐ ĐIỆN THOẠI</th><th>EMAIL</th><th>HẠNG</th><th>ĐIỂM</th><th>TRẠNG THÁI</th></tr></thead>
+                  <thead><tr><th>MÃ KHÁCH HÀNG</th><th>HỌ VÀ TÊN</th><th>SỐ ĐIỆN THOẠI</th><th>EMAIL</th><th>HẠNG</th><th>ĐIỂM</th><th>TRẠNG THÁI</th>{isAdmin && <th />}</tr></thead>
                   <tbody>
                     {customers.map((customer) => (
                       <tr key={customer.id}>
@@ -1444,9 +1482,14 @@ export default function App() {
                         <td><span className="tier-badge">{customer.tier}</span></td>
                         <td>{customer.loyalty_points.toLocaleString('vi-VN')}</td>
                         <td><span className={customer.is_active ? 'status-badge status-active' : 'status-badge status-inactive'}>{customer.is_active ? 'Đang hoạt động' : 'Đã ngừng'}</span></td>
+                        {isAdmin && (
+                          <td>
+                            <button className="icon-button danger-action" type="button" onClick={() => void deleteCustomer(customer)} aria-label={`Xóa ${customer.full_name}`} title="Xóa khách hàng"><Trash2 size={16} /></button>
+                          </td>
+                        )}
                       </tr>
                     ))}
-                    {customers.length === 0 && <tr><td colSpan={7}><div className="empty-state">{customerSearch ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng.'}</div></td></tr>}
+                    {customers.length === 0 && <tr><td colSpan={isAdmin ? 8 : 7}><div className="empty-state">{customerSearch ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng.'}</div></td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -1468,7 +1511,7 @@ export default function App() {
               </div>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>NHÂN VIÊN</th><th>TÊN ĐĂNG NHẬP</th><th>EMAIL</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th></tr></thead>
+                  <thead><tr><th>NHÂN VIÊN</th><th>TÊN ĐĂNG NHẬP</th><th>EMAIL</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th>{isAdmin && <th />}</tr></thead>
                   <tbody>
                     {staffUsers.map((staffUser) => (
                       <tr key={staffUser.id}>
@@ -1477,9 +1520,16 @@ export default function App() {
                         <td>{staffUser.email}</td>
                         <td><span className="role-pill role-pill-table">{staffUser.role?.name ?? 'Chưa phân vai trò'}</span></td>
                         <td><span className={staffUser.is_active ? 'status-badge status-active' : 'status-badge status-inactive'}>{staffUser.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td>
+                        {isAdmin && (
+                          <td>
+                            {staffUser.id !== user.id && (
+                              <button className="icon-button danger-action" type="button" onClick={() => void deleteStaffUser(staffUser)} aria-label={`Xóa ${staffUser.username}`} title="Xóa nhân viên"><Trash2 size={16} /></button>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     ))}
-                    {staffUsers.length === 0 && <tr><td colSpan={5}><div className="empty-state">Chưa có tài khoản nhân viên.</div></td></tr>}
+                    {staffUsers.length === 0 && <tr><td colSpan={isAdmin ? 6 : 5}><div className="empty-state">Chưa có tài khoản nhân viên.</div></td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -1557,7 +1607,13 @@ export default function App() {
               <div className="category-grid">
                 {categories.map((category) => (
                   <article className="category-card" key={category.id}>
-                    <div className="category-card-top"><span className="category-icon"><Tag size={19} /></span><button className="icon-button" onClick={() => setCategoryDialog(category)} aria-label={`Sửa ${category.name}`}><Pencil size={16} /></button></div>
+                    <div className="category-card-top">
+                      <span className="category-icon"><Tag size={19} /></span>
+                      <div className="row-actions">
+                        <button className="icon-button" onClick={() => setCategoryDialog(category)} aria-label={`Sửa ${category.name}`} title="Sửa"><Pencil size={16} /></button>
+                        {isAdmin && <button className="icon-button danger-action" type="button" onClick={() => void deleteCategory(category)} aria-label={`Xóa ${category.name}`} title="Xóa danh mục"><Trash2 size={16} /></button>}
+                      </div>
+                    </div>
                     <h3>{category.name}</h3>
                     <p>{category.description || 'Chưa có mô tả cho danh mục này.'}</p>
                     <span className={category.is_active ? 'status-badge status-active' : 'status-badge status-inactive'}>{category.is_active ? 'Đang hoạt động' : 'Đã tắt'}</span>

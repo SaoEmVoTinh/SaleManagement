@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, get_current_active_admin
 from app.crud.crud_inventory import crud_category
 from app.models.auth import User
 from app.schemas.inventory import CategoryCreate, CategoryUpdate, CategoryResponse
@@ -48,3 +48,16 @@ def update_category(
     if not cat:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
     return crud_category.update(db, db_obj=cat, obj_in=category_in)
+
+
+@router.delete("/{category_id}", response_model=CategoryResponse)
+def delete_category(
+    category_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Delete a category (Admin only)."""
+    cat = crud_category.get(db, id=category_id)
+    if not cat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+    return crud_category.remove(db, id=category_id)

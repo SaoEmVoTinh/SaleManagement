@@ -92,6 +92,11 @@ def delete_user(
     current_user: User = Depends(get_current_active_admin),
 ) -> Any:
     """Deactivate / Soft-delete a user."""
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete your own account",
+        )
     user = crud_user.get(db, id=user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

@@ -6,6 +6,7 @@ import {
   ReceiptText,
   RotateCcw,
   Search,
+  Trash2,
   UserRound,
   X,
 } from 'lucide-react';
@@ -95,11 +96,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function OrdersPage({
   locations,
+  isAdmin = false,
   onNotice,
   onError,
   onDataChanged,
 }: {
   locations: StorageLocation[];
+  isAdmin?: boolean;
   onNotice: (msg: string) => void;
   onError: (msg: string) => void;
   onDataChanged: () => void;
@@ -380,13 +383,37 @@ export function OrdersPage({
                       </span>
                     </td>
                     <td>
-                      <button
-                        className="button button-light stock-view-button"
-                        type="button"
-                        onClick={() => void openOrderDetail(order)}
-                      >
-                        <Eye size={15} /> Chi tiết
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          className="button button-light stock-view-button"
+                          type="button"
+                          onClick={() => void openOrderDetail(order)}
+                        >
+                          <Eye size={15} /> Chi tiết
+                        </button>
+                        {isAdmin && (
+                          <button
+                            className="icon-button danger-action"
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Xóa hóa đơn "${order.order_number}"?`)) return;
+                              try {
+                                await api.delete(`/sales/orders/${order.id}`);
+                                setOrders((current) => current.filter((item) => item.id !== order.id));
+                                setTotal((current) => Math.max(0, current - 1));
+                                onNotice(`Đã xóa hóa đơn ${order.order_number}.`);
+                                onDataChanged();
+                              } catch (err) {
+                                onError(getErrorMessage(err));
+                              }
+                            }}
+                            aria-label={`Xóa ${order.order_number}`}
+                            title="Xóa hóa đơn"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

@@ -101,6 +101,21 @@ def update_customer(
     return crud_customer.update(db, db_obj=customer, obj_in=customer_in)
 
 
+@router.delete("/{customer_id}", response_model=CustomerResponse)
+def delete_customer(
+    customer_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Soft-delete a customer (Admin only)."""
+    customer = crud_customer.get(db, id=customer_id)
+    if not customer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found"
+        )
+    return crud_customer.soft_delete(db, id=customer_id)
+
+
 @router.get("/{customer_id}/interactions", response_model=List[CustomerInteractionResponse])
 def get_interactions(
     customer_id: UUID,

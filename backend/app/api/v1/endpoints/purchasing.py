@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, get_current_active_admin
 from app.crud.crud_purchasing import crud_supplier, crud_purchase_order
 from app.models.auth import User
 from app.schemas.purchasing import (
@@ -45,6 +45,21 @@ def create_supplier(
             detail=f"Supplier with code '{supplier_in.code}' already exists"
         )
     return crud_supplier.create(db, obj_in=supplier_in)
+
+
+@router.delete("/suppliers/{supplier_id}", response_model=SupplierResponse)
+def delete_supplier(
+    supplier_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Soft-delete a supplier (Admin only)."""
+    supplier = crud_supplier.get(db, id=supplier_id)
+    if not supplier:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found"
+        )
+    return crud_supplier.soft_delete(db, id=supplier_id)
 
 
 # ==============================================================================
@@ -96,3 +111,20 @@ def receive_purchase_order(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.delete("/orders/{po_id}")
+def delete_purchase_order(
+    po_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Delete a purchase order (Admin only)."""
+    po = crud_purchase_order.get(db, id=po_id)
+    if not po:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Purchase order not found"
+        )
+    po_number = po.po_number
+    crud_purchase_order.remove(db, id=po_id)
+    return {"message": f"Purchase order '{po_number}' deleted"}

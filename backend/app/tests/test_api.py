@@ -401,3 +401,91 @@ def test_pos_customer_phone_lookup_and_checkout(client: TestClient):
     assert order_data["customer_id"] == cust_id
     assert order_data["customer"]["phone"] == "0912345678"
     assert order_data["customer"]["full_name"] == "Binh Le"
+
+
+def test_admin_delete_all_resources(client: TestClient):
+    """Admin can delete resources across modules; non-admin gets 403; admin cannot delete self."""
+    admin_token = get_admin_token(client)
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # Create a cashier to verify non-admin cannot delete
+    roles_res = client.get("/api/v1/users/roles", headers=admin_headers)
+    cashier_role_id = {r["name"]: r["id"] for r in roles_res.json()}["CASHIER"]
+    cashier_res = client.post(
+        "/api/v1/users",
+        json={
+            "username": "cashier_del_test",
+            "email": "cashier_del@retailstore.vn",
+            "full_name": "Cashier Del",
+            "role_id": cashier_role_id,
+            "password": "Password123!",
+            "is_active": True,
+        },
+        headers=admin_headers,
+    )
+    assert cashier_res.status_code == 201
+    cashier_id = cashier_res.json()["id"]
+    cashier_token = client.post(
+        "/api/v1/auth/login/json",
+        json={"username": "cashier_del_test", "password": "Password123!"},
+    ).json()["access_token"]
+    cashier_headers = {"Authorization": f"Bearer {cashier_token}"}
+
+    # Create category, customer, supplier, product, location, PO, sales order
+    cat_id = client.post("/api/v1/categories", json={"name": "Del Cat"}, headers=admin_headers).json()["id"]
+    cust_id = client.post(
+        "/api/v1/customers",
+        json={"code": "CUST-DEL-1", "first_name": "An", "last_name": "Pham", "phone": "0901112233"},
+        headers=admin_headers,
+    ).json()["id"]
+    sup_id = client.post(
+        "/api/v1/purchasing/suppliers",
+        json={"code": "SUP-DEL-1", "name": "Del Supplier"},
+        headers=admin_headers,
+    ).json()["id"]
+    prod_id = client.post(
+        "/api/v1/products",
+        json={"sku": "DEL-SKU-1", "name": "Del Product", "unit_of_measure": "pcs", "cost_price": "10000", "selling_price": "20000", "tax_rate": "0.1"},
+        headers=admin_headers,
+    ).json()["id"]
+    loc_id = client.post(
+        "/api/v1/inventory/locations",
+        json={"code": "LOC-DEL-1", "name": "Del Store"},
+        headers=admin_headers,
+    ).json()["id"]
+    client.post(
+        "/api/v1/inventory/adjust",
+        json={"product_id": prod_id, "location_id": loc_id, "adjustment_type": "RECEIPT", "quantity_change": 5, "reason": "Init stock"},
+        headers=admin_headers,
+    )
+    po_id = client.post(
+        "/api/v1/purchasing/orders",
+        json={"supplier_id": sup_id, "items": [{"product_id": prod_id, "quantity_ordered": 3, "unit_cost": "10000"}]},
+        headers=admin_headers,
+    ).json()["id"]
+    order_id = client.post(
+        "/api/v1/sales/orders",
+        json={"location_id": loc_id, "payment_method": "CASH", "items": [{"product_id": prod_id, "quantity": 1, "unit_price": "20000", "tax_rate": "0.1"}]},
+        headers=admin_headers,
+    ).json()["id"]
+
+    # Non-admin gets 403 on all admin delete endpoints
+    assert client.delete(f"/api/v1/categories/{cat_id}", headers=cashier_headers).status_code == 403
+    assert client.delete(f"/api/v1/customers/{cust_id}", headers=cashier_headers).status_code == 403
+    assert client.delete(f"/api/v1/purchasing/orders/{po_id}", headers=cashier_headers).status_code == 403
+    assert client.delete(f"/api/v1/purchasing/suppliers/{sup_id}", headers=cashier_headers).status_code == 403
+    assert client.delete(f"/api/v1/sales/orders/{order_id}", headers=cashier_headers).status_code == 403
+    assert client.delete(f"/api/v1/users/{cashier_id}", headers=cashier_headers).status_code == 403
+
+    # Admin cannot delete self
+    me_id = client.get("/api/v1/auth/me", headers=admin_headers).json()["id"]
+    assert client.delete(f"/api/v1/users/{me_id}", headers=admin_headers).status_code == 400
+
+    # Admin can delete all of them
+    assert client.delete(f"/api/v1/sales/orders/{order_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/purchasing/orders/{po_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/purchasing/suppliers/{sup_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/customers/{cust_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/categories/{cat_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/products/{prod_id}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/users/{cashier_id}", headers=admin_headers).status_code == 200

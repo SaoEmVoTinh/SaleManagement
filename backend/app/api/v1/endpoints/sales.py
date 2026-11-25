@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, get_current_active_admin
 from app.crud.crud_sales import crud_sales_order, crud_return
 from app.models.auth import User
 from app.schemas.sales import (
@@ -64,6 +64,28 @@ def get_sales_order(
             status_code=status.HTTP_404_NOT_FOUND, detail="Sales order not found"
         )
     return order
+
+
+@router.delete("/orders/{order_id}")
+def delete_sales_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_admin),
+) -> Any:
+    """Delete a sales order (Admin only)."""
+    order = crud_sales_order.get_with_details(db, id=order_id)
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Sales order not found"
+        )
+    if order.returns:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete sales order that has return records",
+        )
+    order_number = order.order_number
+    crud_sales_order.remove(db, id=order_id)
+    return {"message": f"Sales order '{order_number}' deleted"}
 
 
 @router.post("/returns", response_model=ReturnResponse, status_code=status.HTTP_201_CREATED)
