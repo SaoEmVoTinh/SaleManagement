@@ -704,6 +704,7 @@ export default function App() {
   const [stockRecords, setStockRecords] = useState<InventoryRecord[]>([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -805,13 +806,15 @@ export default function App() {
             setStaffRoles(roleResponse.data.filter((role) => role.name !== 'ADMIN'));
           }
         } else if (page === 'pos') {
-          const [productResponse, locationResponse] = await Promise.all([
+          const [productResponse, locationResponse, customerResponse] = await Promise.all([
             api.get<{ items: Product[]; total: number }>('/products', { params: { limit: 100 } }),
             api.get<StorageLocation[]>('/inventory/locations'),
+            api.get<{ items: CustomerRecord[]; total: number }>('/customers', { params: { limit: 100 } }),
           ]);
           if (active) {
             setProducts(productResponse.data.items.filter((product) => product.is_active));
             setLocations(locationResponse.data);
+            setCustomers(customerResponse.data.items.filter((c) => c.is_active));
             setSelectedLocationId((current) =>
               locationResponse.data.some((location) => location.id === current)
                 ? current
@@ -971,6 +974,7 @@ export default function App() {
     try {
       const response = await api.post<SalesOrderResult>('/sales/orders', {
         location_id: selectedLocationId,
+        customer_id: selectedCustomerId || null,
         payment_method: paymentMethod,
         items: cartItems.map(({ product, quantity }) => ({
           product_id: product.id,
@@ -981,6 +985,7 @@ export default function App() {
         })),
       });
       setCart({});
+      setSelectedCustomerId('');
       setNotice(`Thanh toán thành công · ${response.data.order_number} · ${formatCurrency(response.data.total_amount)}`);
       setReloadKey((key) => key + 1);
     } catch (error) {
@@ -1214,6 +1219,10 @@ export default function App() {
                 </div>
                 <div className="checkout-summary">
                   <div><span>Tạm tính (gồm thuế)</span><strong>{formatCurrency(cartTotal)}</strong></div>
+                  <label className="payment-select"><span>Khách hàng</span><select value={selectedCustomerId} onChange={(event) => setSelectedCustomerId(event.target.value)}>
+                    <option value="">Khách lẻ (Không lưu hồ sơ)</option>
+                    {customers.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.phone || c.code})</option>)}
+                  </select></label>
                   <label className="payment-select"><span>Phương thức thanh toán</span><select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}>
                     <option value="CASH">Tiền mặt</option>
                     <option value="CREDIT_CARD">Thẻ tín dụng</option>

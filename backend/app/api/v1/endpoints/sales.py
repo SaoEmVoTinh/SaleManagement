@@ -19,11 +19,13 @@ def get_orders(
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    search: Optional[str] = Query(None, max_length=100),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Retrieve sales orders with pagination."""
-    orders = crud_sales_order.get_multi(db, skip=skip, limit=limit)
-    total = crud_sales_order.count(db)
+    """Retrieve sales orders with customer/cashier/location details and search."""
+    orders, total = crud_sales_order.search_orders(
+        db, search=search, skip=skip, limit=limit
+    )
     return {
         "items": orders,
         "total": total,
@@ -56,7 +58,7 @@ def get_sales_order(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Get sales order details by ID."""
-    order = crud_sales_order.get(db, id=order_id)
+    order = crud_sales_order.get_with_details(db, id=order_id)
     if not order:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Sales order not found"

@@ -46,11 +46,41 @@ class SalesOrderCreate(BaseModel):
     items: List[SalesOrderItemCreate] = Field(..., min_length=1)
 
 
+class CustomerBrief(BaseModel):
+    id: UUID
+    code: str
+    full_name: str
+    phone: Optional[str] = None
+    tier: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CashierBrief(BaseModel):
+    id: UUID
+    username: str
+    full_name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LocationBrief(BaseModel):
+    id: UUID
+    code: str
+    name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class SalesOrderResponse(BaseModel):
     id: UUID
     order_number: str
     customer_id: Optional[UUID] = None
     cashier_id: UUID
+    location_id: Optional[UUID] = None
+    customer: Optional[CustomerBrief] = None
+    cashier: Optional[CashierBrief] = None
+    location: Optional[LocationBrief] = None
     status: OrderStatus
     subtotal: Decimal
     discount_amount: Decimal

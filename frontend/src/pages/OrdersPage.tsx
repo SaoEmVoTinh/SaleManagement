@@ -6,6 +6,7 @@ import {
   ReceiptText,
   RotateCcw,
   Search,
+  UserRound,
   X,
 } from 'lucide-react';
 import { api, formatCurrency, formatDateTime, getErrorMessage } from '../lib/api';
@@ -15,6 +16,26 @@ interface ProductBrief {
   sku: string;
   name: string;
   unit_of_measure: string;
+}
+
+interface CustomerBrief {
+  id: string;
+  code: string;
+  full_name: string;
+  phone?: string | null;
+  tier: string;
+}
+
+interface CashierBrief {
+  id: string;
+  username: string;
+  full_name: string;
+}
+
+interface LocationBrief {
+  id: string;
+  code: string;
+  name: string;
 }
 
 interface SalesOrderItem {
@@ -34,6 +55,10 @@ interface SalesOrder {
   order_number: string;
   customer_id?: string | null;
   cashier_id: string;
+  location_id?: string | null;
+  customer?: CustomerBrief | null;
+  cashier?: CashierBrief | null;
+  location?: LocationBrief | null;
   status: string;
   subtotal: string | number;
   discount_amount: string | number;
@@ -83,6 +108,7 @@ export function OrdersPage({
   const [total, setTotal] = useState(0);
   const [skip, setSkip] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
@@ -95,11 +121,15 @@ export function OrdersPage({
   const [returnRestocked, setReturnRestocked] = useState(true);
   const [returnBusy, setReturnBusy] = useState(false);
 
-  const loadOrders = async (currentSkip: number) => {
+  const loadOrders = async (currentSkip: number, query: string) => {
     setLoading(true);
     try {
       const res = await api.get<{ items: SalesOrder[]; total: number }>('/sales/orders', {
-        params: { skip: currentSkip, limit: 50 },
+        params: {
+          skip: currentSkip,
+          limit: 50,
+          search: query.trim() || undefined,
+        },
       });
       setOrders(res.data.items);
       setTotal(res.data.total);
@@ -111,8 +141,8 @@ export function OrdersPage({
   };
 
   useEffect(() => {
-    void loadOrders(skip);
-  }, [skip]);
+    void loadOrders(skip, search);
+  }, [skip, search]);
 
   useEffect(() => {
     if (!returnLocationId && locations.length > 0) {
@@ -121,18 +151,12 @@ export function OrdersPage({
   }, [locations, returnLocationId]);
 
   const filteredOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return orders.filter((o) => {
       if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
       if (paymentFilter !== 'ALL' && o.payment_method !== paymentFilter) return false;
-      if (!q) return true;
-      return (
-        o.order_number.toLowerCase().includes(q) ||
-        (o.notes ?? '').toLowerCase().includes(q) ||
-        (o.payment_reference ?? '').toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [orders, search, statusFilter, paymentFilter]);
+  }, [orders, statusFilter, paymentFilter]);
 
   const openOrderDetail = async (order: SalesOrder) => {
     setSelectedOrder(order);
@@ -185,7 +209,7 @@ export function OrdersPage({
       );
       setSelectedOrder(null);
       setReturnOpen(false);
-      await loadOrders(skip);
+      await loadOrders(skip, search);
       onDataChanged();
     } catch (err) {
       onError(getErrorMessage(err));
@@ -223,14 +247,39 @@ export function OrdersPage({
           </h2>
         </div>
         <div className="data-actions" style={{ flexWrap: 'wrap', gap: '8px' }}>
-          <label className="search-field">
-            <Search size={17} />
-            <input
-              placeholder="Tìm mã hóa đơn (ORD-...) hoặc ghi chú..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
+          <form
+            style={{ display: 'flex', gap: '8px', alignItems: 'center' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSkip(0);
+              setSearch(searchInput.trim());
+            }}
+          >
+            <label className="search-field">
+              <Search size={17} />
+              <input
+                placeholder="Tìm mã hóa đơn, tên/SĐT/mã KH..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+            </label>
+            <button className="button button-primary" type="submit">
+              Tìm
+            </button>
+            {search && (
+              <button
+                className="button button-quiet"
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setSearch('');
+                  setSkip(0);
+                }}
+              >
+                Xóa
+              </button>
+            )}
+          </form>
           <select
             className="location-select"
             style={{ padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--border, #e2e8f0)' }}
@@ -273,52 +322,78 @@ export function OrdersPage({
             <thead>
               <tr>
                 <th>MÃ HÓA ĐƠN</th>
+                <th>KHÁCH HÀNG</th>
+                <th>THU NGÂN / KHO</th>
                 <th>THỜI GIAN</th>
                 <th>THANH TOÁN</th>
-                <th>TẠM TÍNH</th>
-                <th>THUẾ VAT</th>
+                <th>SỐ MÓN</th>
                 <th>TỔNG CỘNG</th>
                 <th>TRẠNG THÁI</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {filteredOrders.map((order) => (
-                <tr key={order.id}>
-                  <td>
-                    <strong className="sku-text">{order.order_number}</strong>
-                    {order.notes && <small className="table-subtext">{order.notes}</small>}
-                  </td>
-                  <td>{formatDateTime(order.created_at)}</td>
-                  <td>{PAYMENT_LABELS[order.payment_method] ?? order.payment_method}</td>
-                  <td>{formatCurrency(order.subtotal)}</td>
-                  <td>{formatCurrency(order.tax_amount)}</td>
-                  <td className="price-cell">{formatCurrency(order.total_amount)}</td>
-                  <td>
-                    <span
-                      className={
-                        order.status === 'COMPLETED'
-                          ? 'status-badge status-active'
-                          : 'status-badge status-inactive'
-                      }
-                    >
-                      {STATUS_LABELS[order.status] ?? order.status}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      className="button button-light stock-view-button"
-                      type="button"
-                      onClick={() => void openOrderDetail(order)}
-                    >
-                      <Eye size={15} /> Chi tiết
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filteredOrders.map((order) => {
+                const totalUnits = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                return (
+                  <tr key={order.id}>
+                    <td>
+                      <strong className="sku-text">{order.order_number}</strong>
+                      {order.notes && <small className="table-subtext">{order.notes}</small>}
+                    </td>
+                    <td>
+                      {order.customer ? (
+                        <div>
+                          <strong>{order.customer.full_name}</strong>
+                          <small className="table-subtext">
+                            {order.customer.code} · {order.customer.phone || order.customer.tier}
+                          </small>
+                        </div>
+                      ) : (
+                        <span style={{ color: '#64748b' }}>Khách lẻ</span>
+                      )}
+                    </td>
+                    <td>
+                      <div>
+                        <strong>{order.cashier?.full_name ?? '—'}</strong>
+                        <small className="table-subtext">{order.location?.name ?? 'Chưa gắn kho'}</small>
+                      </div>
+                    </td>
+                    <td>{formatDateTime(order.created_at)}</td>
+                    <td>
+                      <span>{PAYMENT_LABELS[order.payment_method] ?? order.payment_method}</span>
+                      {order.payment_reference && (
+                        <small className="table-subtext">Ref: {order.payment_reference}</small>
+                      )}
+                    </td>
+                    <td>{totalUnits} sp ({order.items.length} dòng)</td>
+                    <td className="price-cell">{formatCurrency(order.total_amount)}</td>
+                    <td>
+                      <span
+                        className={
+                          order.status === 'COMPLETED'
+                            ? 'status-badge status-active'
+                            : 'status-badge status-inactive'
+                        }
+                      >
+                        {STATUS_LABELS[order.status] ?? order.status}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="button button-light stock-view-button"
+                        type="button"
+                        onClick={() => void openOrderDetail(order)}
+                      >
+                        <Eye size={15} /> Chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={9}>
                     <div className="empty-state">Không tìm thấy hóa đơn phù hợp.</div>
                   </td>
                 </tr>
@@ -358,7 +433,7 @@ export function OrdersPage({
             className="modal-card"
             role="dialog"
             aria-modal="true"
-            style={{ maxWidth: '680px', width: '95%' }}
+            style={{ maxWidth: '760px', width: '95%' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
@@ -374,19 +449,56 @@ export function OrdersPage({
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px', fontSize: '13px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: '12px',
+                marginBottom: '16px',
+                padding: '12px',
+                background: '#f8fafc',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                fontSize: '13px',
+              }}
+            >
               <div>
-                <span style={{ color: '#64748b', display: 'block' }}>Thời gian tạo</span>
+                <span style={{ color: '#64748b', display: 'block' }}>
+                  <UserRound size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                  Khách hàng
+                </span>
+                {selectedOrder.customer ? (
+                  <>
+                    <strong>{selectedOrder.customer.full_name}</strong>
+                    <div style={{ color: '#475569' }}>
+                      {selectedOrder.customer.code} · {selectedOrder.customer.phone || 'Chưa có SĐT'} ·{' '}
+                      <span className="tier-badge">{selectedOrder.customer.tier}</span>
+                    </div>
+                  </>
+                ) : (
+                  <strong>Khách lẻ (Không lưu hồ sơ)</strong>
+                )}
+              </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Thu ngân &amp; Kho xuất</span>
+                <strong>{selectedOrder.cashier?.full_name ?? '—'}</strong>
+                <div style={{ color: '#475569' }}>
+                  {selectedOrder.location?.name ?? 'Chưa ghi nhận kho'}
+                </div>
+              </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Thời gian &amp; Thanh toán</span>
                 <strong>{formatDateTime(selectedOrder.created_at)}</strong>
+                <div style={{ color: '#475569' }}>
+                  {PAYMENT_LABELS[selectedOrder.payment_method] ?? selectedOrder.payment_method} ·{' '}
+                  {STATUS_LABELS[selectedOrder.status] ?? selectedOrder.status}
+                </div>
               </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block' }}>Thanh toán</span>
-                <strong>{PAYMENT_LABELS[selectedOrder.payment_method] ?? selectedOrder.payment_method}</strong>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', display: 'block' }}>Trạng thái</span>
-                <strong>{STATUS_LABELS[selectedOrder.status] ?? selectedOrder.status}</strong>
-              </div>
+              {selectedOrder.notes && (
+                <div style={{ gridColumn: '1 / -1', color: '#475569' }}>
+                  <strong>Ghi chú:</strong> {selectedOrder.notes}
+                </div>
+              )}
             </div>
 
             <div className="table-wrap" style={{ maxHeight: '260px', overflowY: 'auto' }}>
@@ -396,7 +508,9 @@ export function OrdersPage({
                     <th>SẢN PHẨM</th>
                     <th>SL</th>
                     <th>ĐƠN GIÁ</th>
-                    <th>THUẾ</th>
+                    <th>GIÁ VỐN</th>
+                    <th>CHIẾT KHẤU</th>
+                    <th>VAT</th>
                     <th>THÀNH TIỀN</th>
                   </tr>
                 </thead>
@@ -409,6 +523,8 @@ export function OrdersPage({
                       </td>
                       <td>{item.quantity}</td>
                       <td>{formatCurrency(item.unit_price)}</td>
+                      <td style={{ color: '#64748b' }}>{formatCurrency(item.unit_cost)}</td>
+                      <td>{(Number(item.discount_pct) * 100).toFixed(0)}%</td>
                       <td>{(Number(item.tax_rate) * 100).toFixed(0)}%</td>
                       <td className="price-cell">{formatCurrency(item.subtotal)}</td>
                     </tr>

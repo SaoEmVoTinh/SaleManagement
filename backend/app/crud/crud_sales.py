@@ -2,9 +2,10 @@ import uuid
 from typing import Optional, List
 from datetime import datetime, timezone
 from decimal import Decimal
-from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import select, func, or_
 from app.crud.base import CRUDBase
+from app.models.crm import Customer
 from app.models.sales import (
     SalesOrder, SalesOrderItem, Return, ReturnItem, Payment, OrderStatus, PaymentMethod, ReturnStatus
 )
@@ -16,6 +17,60 @@ class CRUDSalesOrder(CRUDBase[SalesOrder, SalesOrderCreate, SalesOrderCreate]):
     def get_by_order_number(self, db: Session, *, order_number: str) -> Optional[SalesOrder]:
         stmt = select(SalesOrder).where(SalesOrder.order_number == order_number)
         return db.scalars(stmt).first()
+
+    def get_with_details(self, db: Session, *, id: uuid.UUID) -> Optional[SalesOrder]:
+        stmt = (
+            select(SalesOrder)
+            .options(
+                joinedload(SalesOrder.customer),
+                joinedload(SalesOrder.cashier),
+                joinedload(SalesOrder.location),
+                joinedload(SalesOrder.items).joinedload(SalesOrderItem.product),
+            )
+            .where(SalesOrder.id == id)
+        )
+        return db.scalars(stmt).unique().first()
+
+    def search_orders(
+        self,
+        db: Session,
+        *,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 50,
+    ) -> tuple[List[SalesOrder], int]:
+        stmt = (
+            select(SalesOrder)
+            .outerjoin(Customer, SalesOrder.customer_id == Customer.id)
+            .options(
+                joinedload(SalesOrder.customer),
+                joinedload(SalesOrder.cashier),
+                joinedload(SalesOrder.location),
+                joinedload(SalesOrder.items).joinedload(SalesOrderItem.product),
+            )
+        )
+        count_stmt = select(func.count(SalesOrder.id)).outerjoin(
+            Customer, SalesOrder.customer_id == Customer.id
+        )
+
+        if search:
+            pattern = f"%{search.strip()}%"
+            cond = or_(
+                SalesOrder.order_number.ilike(pattern),
+                SalesOrder.notes.ilike(pattern),
+                SalesOrder.payment_reference.ilike(pattern),
+                Customer.code.ilike(pattern),
+                Customer.phone.ilike(pattern),
+                Customer.first_name.ilike(pattern),
+                Customer.last_name.ilike(pattern),
+            )
+            stmt = stmt.where(cond)
+            count_stmt = count_stmt.where(cond)
+
+        stmt = stmt.order_by(SalesOrder.created_at.desc()).offset(skip).limit(limit)
+        orders = list(db.scalars(stmt).unique().all())
+        total = db.scalar(count_stmt) or 0
+        return orders, total
 
     def create_order(
         self, db: Session, *, order_in: SalesOrderCreate, cashier_id: uuid.UUID

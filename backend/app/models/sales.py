@@ -68,6 +68,7 @@ class SalesOrder(Base, UUIDMixin, TimestampMixin):
     # Relationships
     customer = relationship("Customer", back_populates="sales_orders")
     cashier = relationship("User")
+    location = relationship("StorageLocation")
     items = relationship("SalesOrderItem", back_populates="order", cascade="all, delete-orphan")
     returns = relationship("Return", back_populates="original_order")
 
