@@ -61,8 +61,20 @@ def get_current_active_admin(
 def get_current_active_admin_or_store_manager(
     current_user: User = Depends(get_current_user),
 ) -> User:
-    """Allow customer lookup to administrators and store managers."""
+    """Allow customer management to administrators and store managers."""
     if current_user.role and current_user.role.name in {"ADMIN", "STORE_MANAGER"}:
+        return current_user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="The user doesn't have enough privileges",
+    )
+
+
+def get_current_crm_staff(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Allow customer lookup and creation to administrators, store managers, and cashiers."""
+    if current_user.role and current_user.role.name in {"ADMIN", "STORE_MANAGER", "CASHIER"}:
         return current_user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,

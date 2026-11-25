@@ -217,19 +217,26 @@ def test_admin_creates_staff_and_customer_lookup_is_role_limited(client: TestCli
     manager_headers = {
         "Authorization": f"Bearer {created_users['STORE_MANAGER']}"
     }
-    assert client.get("/api/v1/customers", headers=cashier_headers).status_code == 403
+    assert client.get("/api/v1/customers", headers=cashier_headers).status_code == 200
     assert client.get(
         "/api/v1/customers", params={"search": "Lan Ng"}, headers=manager_headers
     ).status_code == 200
-    assert client.post(
+    cashier_create_res = client.post(
         "/api/v1/customers",
         json={
-            "code": "CUST-MANAGER-WRITE",
-            "first_name": "No",
-            "last_name": "Write",
+            "code": "CUST-CASHIER-WRITE",
+            "first_name": "Mai",
+            "last_name": "Vo",
             "tier": "BRONZE",
         },
-        headers=manager_headers,
+        headers=cashier_headers,
+    )
+    assert cashier_create_res.status_code == 201
+    created_cust_id = cashier_create_res.json()["id"]
+    assert client.put(
+        f"/api/v1/customers/{created_cust_id}",
+        json={"tier": "PLATINUM"},
+        headers=cashier_headers,
     ).status_code == 403
     assert client.get("/api/v1/users", headers=manager_headers).status_code == 403
     assert client.get("/api/v1/users", headers=admin_headers).status_code == 200

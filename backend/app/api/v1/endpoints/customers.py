@@ -7,6 +7,7 @@ from app.api.deps import (
     get_db,
     get_current_active_admin,
     get_current_active_admin_or_store_manager,
+    get_current_crm_staff,
 )
 from app.crud.crud_crm import crud_customer, crud_customer_interaction
 from app.models.auth import User
@@ -25,9 +26,9 @@ def get_customers(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     search: str | None = Query(None, max_length=100),
-    current_user: User = Depends(get_current_active_admin_or_store_manager),
+    current_user: User = Depends(get_current_crm_staff),
 ) -> Any:
-    """Search customers with pagination (Admin and Store Manager only)."""
+    """Search customers with pagination (Admin, Store Manager, Cashier)."""
     customers, total = crud_customer.search_multi(
         db, search=search, skip=skip, limit=limit
     )
@@ -38,9 +39,9 @@ def get_customers(
 def create_customer(
     customer_in: CustomerCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_admin),
+    current_user: User = Depends(get_current_crm_staff),
 ) -> Any:
-    """Create a new customer profile."""
+    """Create a new customer profile (Admin, Store Manager, Cashier)."""
     existing_code = crud_customer.get_by_code(db, code=customer_in.code)
     if existing_code:
         raise HTTPException(
@@ -61,7 +62,7 @@ def create_customer(
 def get_customer(
     customer_id: UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_admin_or_store_manager),
+    current_user: User = Depends(get_current_crm_staff),
 ) -> Any:
     """Get customer details by ID."""
     customer = crud_customer.get(db, id=customer_id)

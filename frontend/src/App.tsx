@@ -62,7 +62,7 @@ function pagesForRole(role?: string): Page[] {
     case 'STORE_MANAGER':
       return ['dashboard', 'pos', 'orders', 'products', 'categories', 'inventory', 'purchasing', 'customers', 'warehouse', 'profile'];
     case 'CASHIER':
-      return ['pos', 'orders', 'inventory', 'profile'];
+      return ['pos', 'orders', 'inventory', 'customers', 'profile'];
     case 'WAREHOUSE_STAFF':
       return ['inventory', 'purchasing', 'profile'];
     case 'DATA_ANALYST':
