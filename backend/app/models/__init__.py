@@ -37,6 +37,17 @@ from app.models.reporting import (
     ScheduledReport,
     ReportType,
 )
+from app.warehouse.models import (
+    DimDate,
+    DimProduct,
+    DimCustomer,
+    FactSales,
+    FactInventorySnapshot,
+    MartDailySalesSummary,
+    MartProductPerformance,
+    MartCustomerLTV,
+    ETLPipelineRun,
+)
 
 __all__ = [
     "Base",

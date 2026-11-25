@@ -1,13 +1,47 @@
 from typing import Optional, List
 from uuid import UUID
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from app.crud.base import CRUDBase
 from app.models.crm import Customer, CustomerInteraction
 from app.schemas.crm import CustomerCreate, CustomerUpdate, CustomerInteractionCreate
 
 
 class CRUDCustomer(CRUDBase[Customer, CustomerCreate, CustomerUpdate]):
+    def search_multi(
+        self,
+        db: Session,
+        *,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> tuple[List[Customer], int]:
+        filters = [Customer.is_deleted.is_(False)]
+        if search:
+            for term in search.split():
+                pattern = f"%{term}%"
+                filters.append(
+                    or_(
+                        Customer.code.ilike(pattern),
+                        Customer.first_name.ilike(pattern),
+                        Customer.last_name.ilike(pattern),
+                        Customer.email.ilike(pattern),
+                        Customer.phone.ilike(pattern),
+                    )
+                )
+
+        statement = (
+            select(Customer)
+            .where(*filters)
+            .order_by(Customer.last_name, Customer.first_name, Customer.id)
+            .offset(skip)
+            .limit(limit)
+        )
+        count_statement = select(func.count(Customer.id)).where(*filters)
+        customers = list(db.scalars(statement).all())
+        total = db.scalar(count_statement) or 0
+        return customers, total
+
     def get_by_code(self, db: Session, *, code: str) -> Optional[Customer]:
         stmt = select(Customer).where(Customer.code == code, Customer.is_deleted == False)
         return db.scalars(stmt).first()

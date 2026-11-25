@@ -2,6 +2,7 @@
 import logging
 from decimal import Decimal
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import SessionLocal, engine, Base
 from app.core.security import get_password_hash
 from app.models import (
@@ -11,6 +12,24 @@ from app.models import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+def _initial_admin_password() -> str:
+    is_local_development = (
+        settings.ENVIRONMENT in ("development", "testing")
+        and settings.sync_database_url.startswith("sqlite")
+    )
+    if is_local_development:
+        return "1111"
+
+    password = settings.INITIAL_ADMIN_PASSWORD
+    if not password or len(password) < 12:
+        raise ValueError(
+            "Set INITIAL_ADMIN_PASSWORD to a value of at least 12 characters "
+            "before seeding a non-local database."
+        )
+    return password
+
+
 DEFAULT_ROLES = [
     {
         "name": "ADMIN",
@@ -19,21 +38,20 @@ DEFAULT_ROLES = [
     },
     {
         "name": "STORE_MANAGER",
-        "description": "Store manager overseeing POS, inventory, purchasing, CRM, and analytics",
+        "description": "Store manager overseeing POS, inventory, purchasing, customer lookup, and analytics",
         "permissions": {
             "pos": ["view", "create", "update", "refund", "void"],
             "inventory": ["view", "create", "update", "adjust", "transfer"],
             "purchasing": ["view", "create", "update", "approve", "receive"],
-            "crm": ["view", "create", "update"],
+            "crm": ["view"],
             "reports": ["view", "export"]
         }
     },
     {
         "name": "CASHIER",
-        "description": "Cashier staff processing checkout, returns, and customer lookup",
+        "description": "Cashier staff processing checkout and returns",
         "permissions": {
             "pos": ["create", "refund_request"],
-            "crm": ["view", "create"],
             "inventory": ["lookup"]
         }
     },
@@ -99,13 +117,13 @@ def seed_database(db: Session = None) -> None:
                 admin_user = User(
                     username="admin",
                     email="admin@retailstore.vn",
-                    hashed_password=get_password_hash("Admin123456!"),
+                    hashed_password=get_password_hash(_initial_admin_password()),
                     full_name="System Administrator",
                     role_id=admin_role.id,
                     is_active=True
                 )
                 db.add(admin_user)
-                logger.info("Created default admin user (admin / Admin123456!)")
+                logger.info("Created initial admin user.")
 
         # 3. Seed Default Storage Locations
         for loc_data in DEFAULT_LOCATIONS:

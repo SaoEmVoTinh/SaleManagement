@@ -3,7 +3,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_current_user
+from app.api.deps import (
+    get_db,
+    get_current_active_admin,
+    get_current_active_admin_or_store_manager,
+)
 from app.crud.crud_crm import crud_customer, crud_customer_interaction
 from app.models.auth import User
 from app.schemas.crm import (
@@ -20,11 +24,13 @@ def get_customers(
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
-    current_user: User = Depends(get_current_user),
+    search: str | None = Query(None, max_length=100),
+    current_user: User = Depends(get_current_active_admin_or_store_manager),
 ) -> Any:
-    """List customers with pagination."""
-    customers = crud_customer.get_multi(db, skip=skip, limit=limit)
-    total = crud_customer.count(db)
+    """Search customers with pagination (Admin and Store Manager only)."""
+    customers, total = crud_customer.search_multi(
+        db, search=search, skip=skip, limit=limit
+    )
     return {"items": customers, "total": total, "skip": skip, "limit": limit}
 
 
@@ -32,7 +38,7 @@ def get_customers(
 def create_customer(
     customer_in: CustomerCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_admin),
 ) -> Any:
     """Create a new customer profile."""
     existing_code = crud_customer.get_by_code(db, code=customer_in.code)
@@ -55,7 +61,7 @@ def create_customer(
 def get_customer(
     customer_id: UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_admin_or_store_manager),
 ) -> Any:
     """Get customer details by ID."""
     customer = crud_customer.get(db, id=customer_id)
@@ -69,7 +75,7 @@ def update_customer(
     customer_id: UUID,
     customer_in: CustomerUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_admin),
 ) -> Any:
     """Update customer details."""
     customer = crud_customer.get(db, id=customer_id)
@@ -82,7 +88,7 @@ def update_customer(
 def get_interactions(
     customer_id: UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_admin_or_store_manager),
 ) -> Any:
     """Get customer interactions / notes history."""
     return crud_customer_interaction.get_by_customer(db, customer_id=customer_id)
@@ -93,7 +99,7 @@ def add_interaction(
     customer_id: UUID,
     interaction_in: CustomerInteractionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_active_admin),
 ) -> Any:
     """Add a customer note or interaction."""
     customer = crud_customer.get(db, id=customer_id)

@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
-    APP_NAME: str = "Retail Intelligence Platform"
+    APP_NAME: str = "RETAILCORE — Enterprise Retail Intelligence"
     API_V1_PREFIX: str = "/api/v1"
 
     # Database
@@ -17,10 +17,15 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "retail_secure_password_2026"
     POSTGRES_DB: str = "retail_db"
     DATABASE_URL: str | None = None
+    INITIAL_ADMIN_PASSWORD: str | None = None
 
     @property
     def sync_database_url(self) -> str:
         if self.DATABASE_URL:
+            if self.DATABASE_URL.startswith("postgresql://"):
+                return self.DATABASE_URL.replace(
+                    "postgresql://", "postgresql+psycopg://", 1
+                )
             return self.DATABASE_URL
         if self.ENVIRONMENT in ("development", "testing"):
             return "sqlite:///./retail_dev.db"

@@ -6,7 +6,7 @@ from app.core.database import get_db, Base
 from app.db.seed import seed_database
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="function")
 def client(test_engine):
     # Ensure fresh schema
     Base.metadata.drop_all(bind=test_engine)
@@ -36,7 +36,7 @@ def client(test_engine):
 def get_admin_token(client: TestClient) -> str:
     login_res = client.post(
         "/api/v1/auth/login/json",
-        json={"username": "admin", "password": "Admin123456!"}
+        json={"username": "admin", "password": "1111"}
     )
     return login_res.json()["access_token"]
 
@@ -47,7 +47,13 @@ def test_health_check(client: TestClient):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert "Retail Intelligence Platform" in data["service"]
+    assert "RETAILCORE" in data["service"]
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_api_docs_are_disabled_outside_development(client: TestClient, path: str):
+    """Interactive API documentation is not exposed in the testing environment."""
+    assert client.get(path).status_code == 404
 
 
 def test_auth_login_and_me(client: TestClient):
@@ -63,7 +69,7 @@ def test_auth_login_and_me(client: TestClient):
     # Test Change Password
     change_res = client.post(
         "/api/v1/auth/change-password",
-        json={"current_password": "Admin123456!", "new_password": "NewAdminPass2026!"},
+        json={"current_password": "1111", "new_password": "NewAdminPass2026!"},
         headers=headers
     )
     assert change_res.status_code == 200
@@ -156,6 +162,77 @@ def test_customers_api(client: TestClient):
     list_res = client.get("/api/v1/customers", headers=headers)
     assert list_res.status_code == 200
     assert list_res.json()["total"] >= 1
+    search_res = client.get(
+        "/api/v1/customers",
+        params={"search": "Thu Tran"},
+        headers=headers,
+    )
+    assert search_res.status_code == 200
+    assert [customer["code"] for customer in search_res.json()["items"]] == ["CUST-API-001"]
+
+
+def test_admin_creates_staff_and_customer_lookup_is_role_limited(client: TestClient):
+    """Admins manage staff; only admins and store managers can search customers."""
+    admin_headers = {"Authorization": f"Bearer {get_admin_token(client)}"}
+    roles_res = client.get("/api/v1/users/roles", headers=admin_headers)
+    assert roles_res.status_code == 200
+    role_ids = {role["name"]: role["id"] for role in roles_res.json()}
+
+    created_users = {}
+    for role_name in ("CASHIER", "STORE_MANAGER"):
+        username = role_name.lower()
+        create_res = client.post(
+            "/api/v1/users",
+            json={
+                "username": username,
+                "email": f"{username}@retailstore.vn",
+                "full_name": role_name.replace("_", " ").title(),
+                "role_id": role_ids[role_name],
+                "password": "StaffPass2026!",
+                "is_active": True,
+            },
+            headers=admin_headers,
+        )
+        assert create_res.status_code == 201
+        created_users[role_name] = client.post(
+            "/api/v1/auth/login/json",
+            json={"username": username, "password": "StaffPass2026!"},
+        ).json()["access_token"]
+
+    customer_payload = {
+        "code": "CUST-ROLE-001",
+        "first_name": "Lan",
+        "last_name": "Nguyen",
+        "tier": "BRONZE",
+    }
+    assert client.post(
+        "/api/v1/customers",
+        json=customer_payload,
+        headers=admin_headers,
+    ).status_code == 201
+
+    cashier_headers = {
+        "Authorization": f"Bearer {created_users['CASHIER']}"
+    }
+    manager_headers = {
+        "Authorization": f"Bearer {created_users['STORE_MANAGER']}"
+    }
+    assert client.get("/api/v1/customers", headers=cashier_headers).status_code == 403
+    assert client.get(
+        "/api/v1/customers", params={"search": "Lan Ng"}, headers=manager_headers
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/customers",
+        json={
+            "code": "CUST-MANAGER-WRITE",
+            "first_name": "No",
+            "last_name": "Write",
+            "tier": "BRONZE",
+        },
+        headers=manager_headers,
+    ).status_code == 403
+    assert client.get("/api/v1/users", headers=manager_headers).status_code == 403
+    assert client.get("/api/v1/users", headers=admin_headers).status_code == 200
 
 
 def test_purchasing_api(client: TestClient):
@@ -193,3 +270,26 @@ def test_analytics_dashboard_api(client: TestClient):
     assert "today_gross_profit" in kpis
     assert "total_products_count" in kpis
     assert "total_customers_count" in kpis
+
+
+def test_warehouse_etl_api(client: TestClient):
+    """Test triggering ELT pipeline and querying Warehouse Data Marts via API."""
+    token = get_admin_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Trigger ETL Run
+    etl_res = client.post("/api/v1/warehouse/etl/run", headers=headers)
+    assert etl_res.status_code == 200
+    etl_data = etl_res.json()
+    assert etl_data["status"] == "SUCCESS"
+    assert etl_data["quality_check_passed"] is True
+
+    # 2. Check History
+    hist_res = client.get("/api/v1/warehouse/etl/history", headers=headers)
+    assert hist_res.status_code == 200
+    assert len(hist_res.json()) >= 1
+
+    # 3. Query Marts
+    assert client.get("/api/v1/warehouse/marts/daily-sales", headers=headers).status_code == 200
+    assert client.get("/api/v1/warehouse/marts/product-performance", headers=headers).status_code == 200
+    assert client.get("/api/v1/warehouse/marts/customer-ltv", headers=headers).status_code == 200

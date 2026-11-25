@@ -1,0 +1,145 @@
+import uuid
+from datetime import datetime, date, timezone
+from sqlalchemy import (
+    Column, String, Integer, Numeric, Boolean, Date, DateTime, Text, Index, ForeignKey
+)
+from app.core.database import Base, GUID
+from app.models.base import utc_now
+
+
+# ==============================================================================
+# Dimension Tables
+# ==============================================================================
+class DimDate(Base):
+    __tablename__ = "dw_dim_date"
+
+    date_key = Column(Integer, primary_key=True)  # YYYYMMDD e.g. 20261125
+    full_date = Column(Date, unique=True, nullable=False, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    quarter = Column(Integer, nullable=False)
+    month = Column(Integer, nullable=False, index=True)
+    week = Column(Integer, nullable=False)
+    day_of_week = Column(Integer, nullable=False)  # 0=Monday .. 6=Sunday
+    is_weekend = Column(Boolean, nullable=False, default=False)
+
+
+class DimProduct(Base):
+    __tablename__ = "dw_dim_product"
+
+    product_key = Column(GUID, primary_key=True, default=uuid.uuid4)
+    product_id = Column(GUID, nullable=False, index=True)
+    sku = Column(String(64), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    category_name = Column(String(100), nullable=True)
+    unit_of_measure = Column(String(20), nullable=False)
+    effective_from = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    effective_to = Column(DateTime(timezone=True), nullable=True)
+    is_current = Column(Boolean, default=True, nullable=False, index=True)
+
+
+class DimCustomer(Base):
+    __tablename__ = "dw_dim_customer"
+
+    customer_key = Column(GUID, primary_key=True, default=uuid.uuid4)
+    customer_id = Column(GUID, nullable=False, index=True)
+    code = Column(String(32), nullable=False)
+    full_name = Column(String(200), nullable=False)
+    tier = Column(String(32), nullable=False)
+    effective_from = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    effective_to = Column(DateTime(timezone=True), nullable=True)
+    is_current = Column(Boolean, default=True, nullable=False, index=True)
+
+
+# ==============================================================================
+# Fact Tables
+# ==============================================================================
+class FactSales(Base):
+    __tablename__ = "dw_fact_sales"
+
+    sale_key = Column(GUID, primary_key=True, default=uuid.uuid4)
+    date_key = Column(Integer, ForeignKey("dw_dim_date.date_key"), nullable=False, index=True)
+    product_key = Column(GUID, ForeignKey("dw_dim_product.product_key"), nullable=False, index=True)
+    customer_key = Column(GUID, ForeignKey("dw_dim_customer.customer_key"), nullable=True, index=True)
+    order_id = Column(GUID, nullable=False, index=True)
+    order_item_id = Column(GUID, unique=True, nullable=False, index=True)  # idempotency key
+    quantity = Column(Integer, nullable=False)
+    unit_price = Column(Numeric(12, 2), nullable=False)
+    unit_cost = Column(Numeric(12, 2), nullable=False)
+    discount_amount = Column(Numeric(12, 2), default=0.00, nullable=False)
+    tax_amount = Column(Numeric(12, 2), default=0.00, nullable=False)
+    net_revenue = Column(Numeric(12, 2), nullable=False)
+    cost_amount = Column(Numeric(12, 2), nullable=False)
+    gross_profit = Column(Numeric(12, 2), nullable=False)
+
+
+class FactInventorySnapshot(Base):
+    __tablename__ = "dw_fact_inventory_snapshot"
+
+    snapshot_key = Column(GUID, primary_key=True, default=uuid.uuid4)
+    date_key = Column(Integer, ForeignKey("dw_dim_date.date_key"), nullable=False, index=True)
+    product_key = Column(GUID, ForeignKey("dw_dim_product.product_key"), nullable=False, index=True)
+    location_code = Column(String(32), nullable=False)
+    quantity_on_hand = Column(Integer, nullable=False)
+    reorder_point = Column(Integer, nullable=False)
+    inventory_value = Column(Numeric(14, 2), nullable=False)
+
+
+# ==============================================================================
+# Data Mart Tables (Pre-Aggregated for BI Speed)
+# ==============================================================================
+class MartDailySalesSummary(Base):
+    __tablename__ = "dw_mart_daily_sales"
+
+    date_key = Column(Integer, primary_key=True)
+    sale_date = Column(Date, nullable=False, index=True)
+    total_orders = Column(Integer, nullable=False, default=0)
+    total_units_sold = Column(Integer, nullable=False, default=0)
+    total_revenue = Column(Numeric(14, 2), nullable=False, default=0.00)
+    total_cost = Column(Numeric(14, 2), nullable=False, default=0.00)
+    total_gross_profit = Column(Numeric(14, 2), nullable=False, default=0.00)
+    avg_order_value = Column(Numeric(12, 2), nullable=False, default=0.00)
+
+
+class MartProductPerformance(Base):
+    __tablename__ = "dw_mart_product_performance"
+
+    product_id = Column(GUID, primary_key=True)
+    sku = Column(String(64), nullable=False, index=True)
+    product_name = Column(String(200), nullable=False)
+    category_name = Column(String(100), nullable=True)
+    total_sold_qty = Column(Integer, nullable=False, default=0)
+    total_revenue = Column(Numeric(14, 2), nullable=False, default=0.00)
+    total_cost = Column(Numeric(14, 2), nullable=False, default=0.00)
+    total_gross_profit = Column(Numeric(14, 2), nullable=False, default=0.00)
+    gross_margin_pct = Column(Numeric(6, 2), nullable=False, default=0.00)
+
+
+class MartCustomerLTV(Base):
+    __tablename__ = "dw_mart_customer_ltv"
+
+    customer_id = Column(GUID, primary_key=True)
+    code = Column(String(32), nullable=False)
+    full_name = Column(String(200), nullable=False)
+    tier = Column(String(32), nullable=False)
+    total_orders = Column(Integer, nullable=False, default=0)
+    total_spend = Column(Numeric(14, 2), nullable=False, default=0.00)
+    avg_order_value = Column(Numeric(12, 2), nullable=False, default=0.00)
+    last_purchase_date = Column(Date, nullable=True)
+    rfm_recency_days = Column(Integer, nullable=True)
+
+
+# ==============================================================================
+# ETL Pipeline Execution Metadata
+# ==============================================================================
+class ETLPipelineRun(Base):
+    __tablename__ = "dw_pipeline_runs"
+
+    run_id = Column(GUID, primary_key=True, default=uuid.uuid4)
+    pipeline_name = Column(String(100), nullable=False, index=True)
+    status = Column(String(20), nullable=False, index=True)  # RUNNING, SUCCESS, FAILED
+    rows_processed = Column(Integer, default=0, nullable=False)
+    quality_check_passed = Column(Boolean, default=True, nullable=False)
+    quality_notes = Column(Text, nullable=True)
+    started_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    error_message = Column(Text, nullable=True)
