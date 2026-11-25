@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Union, Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -37,12 +38,27 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         if not user:
             # Also allow logging in with email
             user = self.get_by_email(db, email=username)
-        if not user:
+        if not user or not user.is_active:
             return None
-        if not user.is_active:
+
+        now = datetime.now(timezone.utc)
+        if user.locked_until and user.locked_until.replace(tzinfo=timezone.utc) > now:
             return None
+
         if not verify_password(password, user.hashed_password):
+            user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+            if user.failed_login_attempts >= 5:
+                user.locked_until = now + timedelta(minutes=15)
+            db.add(user)
+            db.commit()
             return None
+
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        user.last_login_at = now
+        db.add(user)
+        db.commit()
+        db.refresh(user)
         return user
 
     def update_password(self, db: Session, *, db_user: User, new_password: str) -> User:

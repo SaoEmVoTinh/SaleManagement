@@ -62,11 +62,15 @@ class PurchaseOrder(Base, UUIDMixin, TimestampMixin):
     received_date = Column(Date, nullable=True)
     total_amount = Column(Numeric(12, 2), default=0.00, server_default=text("0.00"), nullable=False)
     notes = Column(Text, nullable=True)
+    location_id = Column(GUID, ForeignKey("storage_locations.id", ondelete="RESTRICT"), nullable=True, index=True)
+    approved_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    approved_at = Column(DateTime(timezone=True), nullable=True)
     created_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Relationships
     supplier = relationship("Supplier", back_populates="purchase_orders")
     items = relationship("PurchaseOrderItem", back_populates="purchase_order", cascade="all, delete-orphan")
+    receipts = relationship("GoodsReceipt", back_populates="purchase_order", cascade="all, delete-orphan")
 
 
 class PurchaseOrderItem(Base, UUIDMixin):
@@ -87,4 +91,36 @@ class PurchaseOrderItem(Base, UUIDMixin):
         CheckConstraint("quantity_ordered > 0", name="ck_purchase_order_items_qty_ordered_positive"),
         CheckConstraint("quantity_received >= 0", name="ck_purchase_order_items_qty_received_non_negative"),
         CheckConstraint("quantity_received <= quantity_ordered", name="ck_purchase_order_items_qty_received_lte_ordered"),
+    )
+
+
+class GoodsReceipt(Base, UUIDMixin):
+    __tablename__ = "goods_receipts"
+
+    receipt_number = Column(String(64), unique=True, nullable=False, index=True)
+    po_id = Column(GUID, ForeignKey("purchase_orders.id", ondelete="RESTRICT"), nullable=False, index=True)
+    location_id = Column(GUID, ForeignKey("storage_locations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    received_by = Column(GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    received_at = Column(DateTime(timezone=True), default=utc_now, server_default=text("now()"), nullable=False, index=True)
+    notes = Column(Text, nullable=True)
+
+    purchase_order = relationship("PurchaseOrder", back_populates="receipts")
+    items = relationship("GoodsReceiptItem", back_populates="receipt", cascade="all, delete-orphan")
+
+
+class GoodsReceiptItem(Base, UUIDMixin):
+    __tablename__ = "goods_receipt_items"
+
+    receipt_id = Column(GUID, ForeignKey("goods_receipts.id", ondelete="CASCADE"), nullable=False, index=True)
+    po_item_id = Column(GUID, ForeignKey("purchase_order_items.id", ondelete="RESTRICT"), nullable=False, index=True)
+    product_id = Column(GUID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
+    quantity_received = Column(Integer, nullable=False)
+    unit_cost = Column(Numeric(12, 2), nullable=False)
+
+    receipt = relationship("GoodsReceipt", back_populates="items")
+    product = relationship("Product")
+
+    __table_args__ = (
+        CheckConstraint("quantity_received > 0", name="ck_goods_receipt_items_qty_positive"),
+        CheckConstraint("unit_cost >= 0", name="ck_goods_receipt_items_unit_cost_non_negative"),
     )

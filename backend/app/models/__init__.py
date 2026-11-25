@@ -15,22 +15,29 @@ from app.models.purchasing import (
     Supplier,
     PurchaseOrder,
     PurchaseOrderItem,
+    GoodsReceipt,
+    GoodsReceiptItem,
     POStatus,
 )
 from app.models.crm import (
     Customer,
     CustomerInteraction,
+    LoyaltyTransaction,
     CustomerTier,
     InteractionType,
+    LoyaltyTxType,
 )
 from app.models.sales import (
     SalesOrder,
     SalesOrderItem,
     Return,
     ReturnItem,
+    Promotion,
+    OrderPromotion,
     OrderStatus,
     PaymentMethod,
     ReturnStatus,
+    DiscountType,
 )
 from app.models.reporting import (
     Report,

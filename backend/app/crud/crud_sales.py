@@ -32,6 +32,7 @@ class CRUDSalesOrder(CRUDBase[SalesOrder, SalesOrderCreate, SalesOrderCreate]):
             order_number=order_number,
             customer_id=order_in.customer_id,
             cashier_id=cashier_id,
+            location_id=order_in.location_id,
             status=OrderStatus.COMPLETED,
             payment_method=order_in.payment_method,
             payment_reference=order_in.payment_reference,
@@ -70,6 +71,7 @@ class CRUDSalesOrder(CRUDBase[SalesOrder, SalesOrderCreate, SalesOrderCreate]):
                     location_id=order_in.location_id,
                     transaction_type=InvTransactionType.SALE,
                     quantity=-item_in.quantity,
+                    unit_cost=product.cost_price,
                     reference_id=str(db_order.id),
                     reference_type="SALES_ORDER",
                     notes=f"Order {order_number}",
@@ -160,7 +162,9 @@ class CRUDReturn(CRUDBase[Return, ReturnCreate, ReturnCreate]):
 
             db_ret_item = ReturnItem(
                 return_id=db_return.id,
+                original_item_id=orig_item.id,
                 product_id=ret_item.product_id,
+                location_id=restock_location_id if ret_item.restocked else None,
                 quantity=ret_item.quantity,
                 unit_price=orig_item.unit_price,
                 restocked=ret_item.restocked

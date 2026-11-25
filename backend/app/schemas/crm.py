@@ -18,6 +18,8 @@ class CustomerBase(BaseModel):
     date_of_birth: Optional[date] = None
     tier: CustomerTier = CustomerTier.BRONZE
     loyalty_points: int = Field(default=0, ge=0)
+    marketing_consent: bool = False
+    data_processing_consent: bool = False
     notes: Optional[str] = None
     is_active: bool = True
 
@@ -34,6 +36,8 @@ class CustomerUpdate(BaseModel):
     address: Optional[str] = None
     tier: Optional[CustomerTier] = None
     loyalty_points: Optional[int] = Field(None, ge=0)
+    marketing_consent: Optional[bool] = None
+    data_processing_consent: Optional[bool] = None
     notes: Optional[str] = None
     is_active: Optional[bool] = None
 
@@ -41,6 +45,8 @@ class CustomerUpdate(BaseModel):
 class CustomerResponse(CustomerBase):
     id: UUID
     full_name: str
+    phone_normalized: Optional[str] = None
+    consent_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 

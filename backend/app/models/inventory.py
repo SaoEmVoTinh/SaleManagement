@@ -123,12 +123,14 @@ class InventoryTransaction(Base, UUIDMixin):
 
     product_id = Column(GUID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True)
     location_id = Column(GUID, ForeignKey("storage_locations.id", ondelete="RESTRICT"), nullable=True, index=True)
+    destination_location_id = Column(GUID, ForeignKey("storage_locations.id", ondelete="RESTRICT"), nullable=True, index=True)
     transaction_type = Column(
         SQLEnum(InvTransactionType, name="inv_transaction_type"),
         nullable=False,
         index=True
     )
     quantity = Column(Integer, nullable=False)  # positive for addition, negative for deduction
+    unit_cost = Column(Numeric(12, 2), nullable=True)
     reference_id = Column(String(64), nullable=True, index=True)  # PO id, Order id, Return id
     reference_type = Column(String(50), nullable=True)  # PURCHASE_ORDER, SALE_ORDER, RETURN, MANUAL
     notes = Column(String(255), nullable=True)
@@ -139,4 +141,9 @@ class InventoryTransaction(Base, UUIDMixin):
 
     __table_args__ = (
         Index("ix_inventory_transactions_product_created_at", "product_id", "created_at"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_inventory_transactions_unit_cost_non_negative"),
+        CheckConstraint(
+            "transaction_type <> 'TRANSFER' OR (location_id IS NOT NULL AND destination_location_id IS NOT NULL AND destination_location_id <> location_id)",
+            name="ck_inventory_transactions_transfer_locations",
+        ),
     )
