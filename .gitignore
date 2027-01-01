@@ -12,6 +12,8 @@ ENV/
 # Environment files
 .env
 !.env.example
+.env.local
+/frontend/certs/
 
 # Pytest / Coverage
 .pytest_cache/

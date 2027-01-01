@@ -1,5 +1,5 @@
 # Self-Hosted Deployment Architecture
-## Retail Intelligence Platform — Docker-Based Deployment Guide
+## RETAILCORE — Enterprise Retail Intelligence — Docker-Based Deployment Guide
 
 **Version:** 1.0.0  
 **Last Updated:** 2026-11-24  
@@ -29,7 +29,7 @@
 
 ### 1.1 Self-Hosted Philosophy
 
-The Retail Intelligence Platform is designed from the ground up for **full customer data ownership**. When you deploy self-hosted:
+RETAILCORE is designed from the ground up for **full customer data ownership**. When you deploy self-hosted:
 
 - **All data remains on your infrastructure.** No transaction data, customer PII, or business analytics are transmitted to external servers.
 - **No telemetry by default.** The platform does not phone home. Diagnostic reports are opt-in only and customer-controlled.
@@ -74,9 +74,9 @@ The Retail Intelligence Platform is designed from the ground up for **full custo
 | Component | Image | Role |
 |-----------|-------|------|
 | **nginx** | `nginx:1.25-alpine` | Reverse proxy, SSL termination, static file serving for React SPA |
-| **api** | `retailplatform/api:latest` | FastAPI application served via Uvicorn (Gunicorn in production) |
-| **worker** | `retailplatform/api:latest` | Celery worker for background tasks: data import, ML training, report generation |
-| **beat** | `retailplatform/api:latest` | Celery Beat scheduler — triggers nightly backups, ML retraining, scheduled reports |
+| **api** | `retailcore/api:latest` | FastAPI application served via Uvicorn (Gunicorn in production) |
+| **worker** | `retailcore/api:latest` | Celery worker for background tasks: data import, ML training, report generation |
+| **beat** | `retailcore/api:latest` | Celery Beat scheduler — triggers nightly backups, ML retraining, scheduled reports |
 | **db** | `postgres:15-alpine` | Primary relational database — all business data, audit logs |
 | **redis** | `redis:7-alpine` | Celery message broker + application cache (sessions, rate limiting) |
 | **pgadmin** | `dpage/pgadmin4:latest` | Database management UI — development profile only, disabled in production |
@@ -89,13 +89,13 @@ The Retail Intelligence Platform is designed from the ground up for **full custo
 
 ```yaml
 # docker-compose.yml
-# Retail Intelligence Platform — Base Compose Configuration
+# RETAILCORE — Base Compose Configuration
 # Apply overrides with: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 version: "3.9"
 
 x-api-common: &api-common
-  image: retailplatform/api:${APP_VERSION:-latest}
+  image: retailcore/api:${APP_VERSION:-latest}
   restart: unless-stopped
   env_file: .env
   depends_on:
@@ -117,7 +117,7 @@ services:
   # ─────────────────────────────────────────
   nginx:
     image: nginx:1.25-alpine
-    container_name: retailplatform_nginx
+    container_name: retailcore_nginx
     restart: unless-stopped
     ports:
       - "80:80"
@@ -151,7 +151,7 @@ services:
   # ─────────────────────────────────────────
   api:
     <<: *api-common
-    container_name: retailplatform_api
+    container_name: retailcore_api
     command: >
       gunicorn app.main:app
       --worker-class uvicorn.workers.UvicornWorker
@@ -184,7 +184,7 @@ services:
   # ─────────────────────────────────────────
   worker:
     <<: *api-common
-    container_name: retailplatform_worker
+    container_name: retailcore_worker
     command: >
       celery -A app.worker.celery_app worker
       --loglevel=${LOG_LEVEL:-info}
@@ -209,7 +209,7 @@ services:
   # ─────────────────────────────────────────
   beat:
     <<: *api-common
-    container_name: retailplatform_beat
+    container_name: retailcore_beat
     command: >
       celery -A app.worker.celery_app beat
       --loglevel=${LOG_LEVEL:-info}
@@ -226,7 +226,7 @@ services:
   # ─────────────────────────────────────────
   db:
     image: postgres:15-alpine
-    container_name: retailplatform_db
+    container_name: retailcore_db
     restart: unless-stopped
     env_file: .env
     environment:
@@ -257,7 +257,7 @@ services:
   # ─────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: retailplatform_redis
+    container_name: retailcore_redis
     restart: unless-stopped
     command: >
       redis-server
@@ -288,7 +288,7 @@ services:
   # ─────────────────────────────────────────
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: retailplatform_pgadmin
+    container_name: retailcore_pgadmin
     restart: unless-stopped
     profiles:
       - dev
@@ -317,31 +317,31 @@ services:
 # ─────────────────────────────────────────
 volumes:
   postgres_data:
-    name: retailplatform_postgres_data
+    name: retailcore_postgres_data
   redis_data:
-    name: retailplatform_redis_data
+    name: retailcore_redis_data
   upload_data:
-    name: retailplatform_upload_data
+    name: retailcore_upload_data
   ml_models:
-    name: retailplatform_ml_models
+    name: retailcore_ml_models
   backup_data:
-    name: retailplatform_backup_data
+    name: retailcore_backup_data
   static_files:
-    name: retailplatform_static_files
+    name: retailcore_static_files
   pgadmin_data:
-    name: retailplatform_pgadmin_data
+    name: retailcore_pgadmin_data
   certbot_webroot:
-    name: retailplatform_certbot_webroot
+    name: retailcore_certbot_webroot
 
 # ─────────────────────────────────────────
 # Networks
 # ─────────────────────────────────────────
 networks:
   frontend:
-    name: retailplatform_frontend
+    name: retailcore_frontend
     driver: bridge
   backend:
-    name: retailplatform_backend
+    name: retailcore_backend
     driver: bridge
     internal: true   # Backend network is NOT exposed to host
 ```
@@ -432,7 +432,7 @@ Apply with: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up 
 
 ```yaml
 # docker-compose.prod.yml
-# Production-specific overrides for the Retail Intelligence Platform
+# Production-specific overrides for RETAILCORE
 
 version: "3.9"
 
@@ -534,7 +534,7 @@ Copy this file to `.env` and fill in all required values before starting the pla
 
 ```bash
 # =============================================================================
-# Retail Intelligence Platform — Environment Configuration
+# RETAILCORE — Environment Configuration
 # =============================================================================
 # Copy this file: cp .env.example .env
 # Edit .env with your actual values. Never commit .env to source control.
@@ -623,7 +623,7 @@ GUNICORN_WORKERS=4
 # -----------------------------------------------------------------------------
 NGINX_CLIENT_MAX_BODY_SIZE=100M
 NGINX_PROXY_READ_TIMEOUT=300
-DOMAIN_NAME=retail.yourdomain.com   # Used for SSL certificate generation
+DOMAIN_NAME=retailcore.yourdomain.com   # Used for SSL certificate generation
 
 # -----------------------------------------------------------------------------
 # pgAdmin (Development Only)
@@ -641,14 +641,14 @@ SMTP_PORT=587
 SMTP_USE_TLS=true
 SMTP_USER=alerts@yourdomain.com
 SMTP_PASSWORD=your_smtp_password
-EMAIL_FROM_NAME=Retail Intelligence Platform
+EMAIL_FROM_NAME=RETAILCORE
 EMAIL_FROM_ADDRESS=alerts@yourdomain.com
 EMAIL_REPORT_RECIPIENTS=manager@yourdomain.com,owner@yourdomain.com
 
 # -----------------------------------------------------------------------------
 # Security
 # -----------------------------------------------------------------------------
-CORS_ORIGINS=https://retail.yourdomain.com
+CORS_ORIGINS=https://retailcore.yourdomain.com
 RATE_LIMIT_PER_MINUTE=60        # API rate limit per IP per minute
 SESSION_COOKIE_SECURE=true      # Set false only if not using HTTPS
 BCRYPT_ROUNDS=12                # Password hashing cost (12 = ~300ms/hash)
@@ -662,7 +662,7 @@ BCRYPT_ROUNDS=12                # Password hashing cost (12 = ~300ms/hash)
 
 ```nginx
 # nginx/nginx.conf
-# Retail Intelligence Platform — Nginx Configuration
+# RETAILCORE — Nginx Configuration
 # Handles: SSL termination, reverse proxy to API, React SPA serving
 
 user nginx;
@@ -940,13 +940,13 @@ docker compose version
 
 ```bash
 # Option A: Git clone (recommended for updates)
-git clone https://github.com/your-org/retail-intelligence-platform.git /opt/retailplatform
-cd /opt/retailplatform
+git clone https://github.com/your-org/retailcore.git /opt/retailcore
+cd /opt/retailcore
 
 # Option B: Download and extract release archive
-wget https://releases.yourplatform.com/retailplatform-v1.0.0.tar.gz
-tar -xzf retailplatform-v1.0.0.tar.gz -C /opt/retailplatform
-cd /opt/retailplatform
+wget https://releases.yourplatform.com/retailcore-v1.0.0.tar.gz
+tar -xzf retailcore-v1.0.0.tar.gz -C /opt/retailcore
+cd /opt/retailcore
 ```
 
 #### Step 3 — Configure Environment
@@ -1171,7 +1171,7 @@ LATEST=$(docker compose exec worker ls -t ${BACKUP_DIR} | head -1 | tr -d '\r')
 docker compose cp worker:${BACKUP_DIR}/${LATEST} ./local_backup_${LATEST}
 
 # Optional: rsync to remote backup server
-rsync -avz ./backups/ backup-user@backup-server:/backups/retailplatform/
+rsync -avz ./backups/ backup-user@backup-server:/backups/retailcore/
 ```
 
 ### 6.5 Restore Procedure
@@ -1229,7 +1229,7 @@ mkdir -p ./nginx/ssl
 openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
   -keyout ./nginx/ssl/privkey.pem \
   -out ./nginx/ssl/fullchain.pem \
-  -subj "/C=VN/ST=HoChiMinh/L=HoChiMinh/O=RetailPlatform/OU=IT/CN=retail.local" \
+  -subj "/C=VN/ST=HoChiMinh/L=HoChiMinh/O=RETAILCORE/OU=IT/CN=retailcore.local" \
   -addext "subjectAltName=IP:192.168.1.100,DNS:retail.local,DNS:localhost"
 
 # Verify certificate
@@ -1239,7 +1239,7 @@ openssl x509 -noout -text -in ./nginx/ssl/fullchain.pem | grep -E "(Subject|Not 
 **To trust the self-signed certificate on client machines:**
 ```bash
 # Linux — add to system trust store
-sudo cp ./nginx/ssl/fullchain.pem /usr/local/share/ca-certificates/retailplatform.crt
+sudo cp ./nginx/ssl/fullchain.pem /usr/local/share/ca-certificates/retailcore.crt
 sudo update-ca-certificates
 
 # Windows — import via PowerShell (run as Administrator)
@@ -1263,11 +1263,11 @@ sudo certbot certonly --standalone \
   --email admin@yourdomain.com \
   --agree-tos \
   --no-eff-email \
-  -d retail.yourdomain.com
+  -d retailcore.yourdomain.com
 
 # Step 4: Link certificates to Nginx ssl directory
-sudo ln -sf /etc/letsencrypt/live/retail.yourdomain.com/fullchain.pem ./nginx/ssl/fullchain.pem
-sudo ln -sf /etc/letsencrypt/live/retail.yourdomain.com/privkey.pem ./nginx/ssl/privkey.pem
+sudo ln -sf /etc/letsencrypt/live/retailcore.yourdomain.com/fullchain.pem ./nginx/ssl/fullchain.pem
+sudo ln -sf /etc/letsencrypt/live/retailcore.yourdomain.com/privkey.pem ./nginx/ssl/privkey.pem
 
 # Step 5: Restart Nginx
 docker compose start nginx
@@ -1281,9 +1281,9 @@ sudo crontab -e
 
 # Add this line:
 0 0,12 * * * certbot renew --quiet && \
-  cp /etc/letsencrypt/live/retail.yourdomain.com/fullchain.pem /opt/retailplatform/nginx/ssl/ && \
-  cp /etc/letsencrypt/live/retail.yourdomain.com/privkey.pem /opt/retailplatform/nginx/ssl/ && \
-  docker compose -f /opt/retailplatform/docker-compose.yml exec nginx nginx -s reload
+  cp /etc/letsencrypt/live/retailcore.yourdomain.com/fullchain.pem /opt/retailcore/nginx/ssl/ && \
+  cp /etc/letsencrypt/live/retailcore.yourdomain.com/privkey.pem /opt/retailcore/nginx/ssl/ && \
+  docker compose -f /opt/retailcore/docker-compose.yml exec nginx nginx -s reload
 
 # Test renewal (dry-run)
 sudo certbot renew --dry-run
@@ -1309,7 +1309,7 @@ certbot:
 ### 8.1 Standard Upgrade (with brief downtime)
 
 ```bash
-cd /opt/retailplatform
+cd /opt/retailcore
 
 # Step 1: Pull the latest code
 git pull origin main
@@ -1503,7 +1503,7 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: 'retailplatform-api'
+  - job_name: 'retailcore-api'
     static_configs:
       - targets: ['api:8000']
     metrics_path: '/metrics'
@@ -1712,7 +1712,7 @@ Docker Compose on 1 host   →   Kubernetes Cluster
 ## Appendix A: Directory Structure
 
 ```
-retailplatform/
+retailcore/
 ├── docker-compose.yml              # Base Compose file
 ├── docker-compose.override.yml     # Development overrides (auto-applied)
 ├── docker-compose.prod.yml         # Production overrides

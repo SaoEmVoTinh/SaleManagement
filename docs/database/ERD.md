@@ -1,4 +1,4 @@
-# Entity-Relationship Diagram — Retail Intelligence Platform
+# Entity-Relationship Diagram — RETAILCORE (Enterprise Retail Intelligence)
 
 **Version:** 1.0.0  
 **Date:** 2026-11-24  
@@ -19,7 +19,7 @@
 
 ## 1. Overview
 
-The Retail Intelligence Platform database is organised around six functional domains:
+The RETAILCORE database is organised around six functional domains:
 
 | Domain | Tables | Purpose |
 |--------|--------|---------|

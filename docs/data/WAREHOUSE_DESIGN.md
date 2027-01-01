@@ -1,5 +1,5 @@
 # Data Warehouse Architecture
-## Retail Intelligence Platform — Phase 1
+## RETAILCORE — Enterprise Retail Intelligence — Phase 1
 
 **Document Version:** 1.0  
 **Status:** Draft  
@@ -25,7 +25,7 @@
 
 ### 1.1 Purpose
 
-The data warehouse layer provides a **read-optimized, analytics-ready view** of the operational data stored in the Retail Intelligence Platform's OLTP database. It is intentionally decoupled from transactional tables so that:
+The data warehouse layer provides a **read-optimized, analytics-ready view** of the operational data stored in RETAILCORE's OLTP database. It is intentionally decoupled from transactional tables so that:
 
 - Analytical queries (dashboards, reports, ML feature extraction) do not degrade POS or inventory write throughput.
 - Historical snapshots and slowly-changing dimension history are preserved without polluting operational tables.

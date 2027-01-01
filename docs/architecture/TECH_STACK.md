@@ -1,4 +1,4 @@
-# Technology Stack — Retail Intelligence Platform
+# Technology Stack — RETAILCORE (Enterprise Retail Intelligence)
 **Document Version:** 1.0  
 **Phase:** Phase 1 (MVP)  
 **Last Updated:** 2026-11-24  
@@ -269,7 +269,7 @@ Celery configuration:
 from celery import Celery
 
 celery = Celery(
-    "retail_platform",
+    "retailcore",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
     include=["app.tasks.export_tasks", "app.tasks.ml_tasks", "app.tasks.maintenance_tasks"],

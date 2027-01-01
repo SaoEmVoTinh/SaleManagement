@@ -1,4 +1,4 @@
-# Database Schema — Retail Intelligence Platform
+# Database Schema — RETAILCORE (Enterprise Retail Intelligence)
 
 **Version:** 1.0.0  
 **Date:** 2026-11-24  

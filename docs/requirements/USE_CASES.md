@@ -1,5 +1,5 @@
 # Use Case Descriptions
-## Retail Intelligence Platform — Phase 1
+## RETAILCORE — Enterprise Retail Intelligence — Phase 1
 
 **Document Version:** 1.0  
 **Date:** 2026-11-24  
@@ -42,7 +42,7 @@
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document provides detailed use case descriptions for the **Retail Intelligence Platform (RIP)** — Phase 1. It serves as the primary reference for understanding how different actors interact with the system to accomplish business goals.
+This document provides detailed use case descriptions for **RETAILCORE — Enterprise Retail Intelligence**, Phase 1. It serves as the primary reference for understanding how different actors interact with the system to accomplish business goals.
 
 ### 1.2 Scope
 The use cases described herein cover all major functional modules of the platform:
@@ -242,7 +242,7 @@ flowchart TD
 | **Priority** | High |
 
 #### Preconditions
-- The Retail Intelligence Platform web application is running and accessible via browser.
+- The RETAILCORE web application is running and accessible via browser.
 - The actor has a valid, active user account provisioned in the system.
 - The actor's role has been assigned by a System Administrator or Owner.
 
@@ -1692,4 +1692,4 @@ This section consolidates all business rules referenced across the use cases.
 
 ---
 
-*End of Document — Retail Intelligence Platform Use Cases v1.0*
+*End of Document — RETAILCORE Use Cases v1.0*

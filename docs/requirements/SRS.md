@@ -1,16 +1,16 @@
 # Software Requirements Specification (SRS)
-## Retail Intelligence Platform — Phase 1
+## RETAILCORE — Enterprise Retail Intelligence — Phase 1
 
 | Field | Value |
 |---|---|
-| Document ID | SRS-RIP-001 |
+| Document ID | SRS-RETAILCORE-001 |
 | Version | 1.0.0 |
 | Status | Draft |
 | Date | 2026-11-24 |
 | Author | Software Engineering Team |
 | Reviewed By | — |
 | Approved By | — |
-| Related Document | BRD-RIP-001 |
+| Related Document | BRD-RETAILCORE-001 |
 
 ---
 
@@ -39,7 +39,7 @@
 
 ### 1.1 Purpose
 
-This Software Requirements Specification (SRS) defines the complete functional and non-functional requirements for the **Retail Intelligence Platform (RIP) — Phase 1**. It is intended for use by:
+This Software Requirements Specification (SRS) defines the complete functional and non-functional requirements for **RETAILCORE — Enterprise Retail Intelligence, Phase 1**. It is intended for use by:
 
 - Software development engineers implementing the system
 - QA engineers designing test cases and acceptance criteria
@@ -47,11 +47,11 @@ This Software Requirements Specification (SRS) defines the complete functional a
 - Project managers tracking scope and delivery
 - Business stakeholders verifying that requirements match business intent
 
-This document is derived from and must be read in conjunction with the Business Requirements Document **BRD-RIP-001**.
+This document is derived from and must be read in conjunction with the Business Requirements Document **BRD-RETAILCORE-001**.
 
 ### 1.2 Scope
 
-The Retail Intelligence Platform Phase 1 encompasses:
+RETAILCORE Phase 1 encompasses:
 
 - A **React + TypeScript** single-page application (SPA) serving as the primary user interface, accessible via modern web browsers
 - A **Python + FastAPI** RESTful backend providing all business logic and data access
@@ -61,7 +61,7 @@ The Retail Intelligence Platform Phase 1 encompasses:
 
 **In-Scope Modules:** Authentication & RBAC, POS & Sales, Inventory & Stock Management, Customer & CRM, Supplier & Purchasing, Reporting & BI, Data Export, ML/AI Analytics, System Administration.
 
-**Out-of-Scope:** As defined in BRD-RIP-001 Section 7 (multi-store, e-commerce, payroll, cloud sync, etc.).
+**Out-of-Scope:** As defined in BRD-RETAILCORE-001 Section 7 (multi-store, e-commerce, payroll, cloud sync, etc.).
 
 ### 1.3 Document Conventions
 
@@ -110,7 +110,7 @@ The Retail Intelligence Platform Phase 1 encompasses:
 
 ### 3.1 Architecture Summary
 
-The Retail Intelligence Platform follows a **layered, service-oriented architecture** deployed as a set of Docker Compose services:
+RETAILCORE follows a **layered, service-oriented architecture** deployed as a set of Docker Compose services:
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -432,7 +432,7 @@ The Retail Intelligence Platform follows a **layered, service-oriented architect
 |---|---|---|
 | **PostgreSQL 16** | Internal DB | Backend connects via SQLAlchemy async engine + asyncpg driver |
 | **Redis 7** *(optional)* | Internal Cache | Used by Celery for background ML job scheduling and API response caching |
-| **FastAPI OpenAPI Docs** | Internal API | Auto-generated Swagger UI at `/docs` and ReDoc at `/redoc` |
+| **FastAPI OpenAPI Docs** | Internal API | Swagger UI at `/docs` and ReDoc at `/redoc`, available only in the development environment |
 | **Nginx** | Reverse Proxy | Terminates TLS, serves static frontend, proxies `/api/*` to FastAPI |
 | **SMTP** *(Phase 2)* | External | Email delivery for PO PDFs and alerts. Not active in Phase 1. |
 
@@ -503,4 +503,4 @@ The Retail Intelligence Platform follows a **layered, service-oriented architect
 
 ---
 
-*End of Software Requirements Specification — SRS-RIP-001 v1.0.0*
+*End of Software Requirements Specification — SRS-RETAILCORE-001 v1.0.0*

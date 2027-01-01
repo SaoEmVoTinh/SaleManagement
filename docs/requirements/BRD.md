@@ -1,9 +1,9 @@
 # Business Requirements Document (BRD)
-## Retail Intelligence Platform — Phase 1
+## RETAILCORE — Enterprise Retail Intelligence — Phase 1
 
 | Field | Value |
 |---|---|
-| Document ID | BRD-RIP-001 |
+| Document ID | BRD-RETAILCORE-001 |
 | Version | 1.0.0 |
 | Status | Draft |
 | Date | 2026-11-24 |
@@ -30,9 +30,9 @@
 
 ## 1. Executive Summary
 
-The **Retail Intelligence Platform (RIP)** is a self-hosted, all-in-one business management and analytics solution designed for independent retail businesses with 1–50 staff. It consolidates Point-of-Sale (POS), Inventory Management, Customer Relationship Management (CRM), Supplier/Purchasing, Reporting & Business Intelligence, and Machine-Learning-driven analytics into a single unified platform.
+**RETAILCORE (Enterprise Retail Intelligence)** is a self-hosted, all-in-one business management and analytics solution designed for independent retail businesses with 1–50 staff. It consolidates Point-of-Sale (POS), Inventory Management, Customer Relationship Management (CRM), Supplier/Purchasing, Reporting & Business Intelligence, and Machine-Learning-driven analytics into a single unified platform.
 
-Unlike cloud-only SaaS competitors, RIP is deployed on the retailer's own infrastructure via Docker Compose, ensuring complete data sovereignty: no customer data leaves the premises by default. The platform is built on a modern, maintainable stack (React + TypeScript, Python/FastAPI, PostgreSQL) that can be maintained and extended by a small technical team.
+Unlike cloud-only SaaS competitors, RETAILCORE is deployed on the retailer's own infrastructure via Docker Compose, ensuring complete data sovereignty: no customer data leaves the premises by default. The platform is built on a modern, maintainable stack (React + TypeScript, Python/FastAPI, PostgreSQL) that can be maintained and extended by a small technical team.
 
 Phase 1 delivers a fully functional core system covering all six modules, role-based access control, and an initial suite of ML/AI analytics capabilities. It is targeted for production release within **6 months** of project kick-off.
 
@@ -64,7 +64,7 @@ Independent retail shops (grocery stores, boutiques, hardware stores, pharmacies
 
 ### 2.3 Opportunity
 
-A self-hosted Retail Intelligence Platform that integrates all operational workflows, provides real-time dashboards, and embeds predictive analytics can:
+A self-hosted RETAILCORE platform that integrates all operational workflows, provides real-time dashboards, and embeds predictive analytics can:
 
 - Reduce operational costs by automating manual processes
 - Increase revenue through data-driven promotions and demand forecasting

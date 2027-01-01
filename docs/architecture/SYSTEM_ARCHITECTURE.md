@@ -1,4 +1,4 @@
-# System Architecture — Retail Intelligence Platform
+# System Architecture — RETAILCORE (Enterprise Retail Intelligence)
 **Document Version:** 1.0  
 **Phase:** Phase 1 (MVP)  
 **Last Updated:** 2026-11-24  
@@ -25,7 +25,7 @@
 
 ## 1. Architecture Overview
 
-The Retail Intelligence Platform is designed as a **layered modular monolith** for Phase 1. This approach deliberately avoids distributed-system complexity while maintaining clean internal boundaries between business domains, allowing the system to be decomposed into microservices or deployed as a SaaS product in a future phase with minimal rework.
+RETAILCORE is designed as a **layered modular monolith** for Phase 1. This approach deliberately avoids distributed-system complexity while maintaining clean internal boundaries between business domains, allowing the system to be decomposed into microservices or deployed as a SaaS product in a future phase with minimal rework.
 
 ### Core Principles
 
@@ -226,7 +226,7 @@ frontend/
 | Request validation | Pydantic v2 models (automatic JSON Schema generation for OpenAPI docs) |
 | Response serialisation | Pydantic response models with `model_config = ConfigDict(from_attributes=True)` |
 | Dependency injection | FastAPI `Depends()` for DB sessions, auth context, pagination params |
-| OpenAPI documentation | Auto-generated at `/api/v1/docs` and `/api/v1/redoc` |
+| OpenAPI documentation | Swagger UI at `/docs`, ReDoc at `/redoc`, and schema at `/openapi.json`; available only in the development environment |
 | CORS | `CORSMiddleware` restricted to configured frontend origin |
 | Rate limiting | `slowapi` (Limits library) on sensitive endpoints |
 | Request tracing | Custom middleware injects `X-Request-ID` header; propagated through logs |
@@ -236,7 +236,7 @@ frontend/
 # app/main.py
 from app.api.v1 import sales, inventory, crm, purchasing, reporting, analytics, auth, admin
 
-app = FastAPI(title="Retail Intelligence Platform", version="1.0.0")
+app = FastAPI(title="RETAILCORE — Enterprise Retail Intelligence", version="1.0.0")
 
 for router in [auth.router, sales.router, inventory.router, crm.router,
                purchasing.router, reporting.router, analytics.router, admin.router]:
@@ -659,7 +659,7 @@ All routes are prefixed with `/api/v1/`. This is the simplest strategy for a Pha
 1. **v1 is stable.** Breaking changes (removed fields, changed types, restructured responses) require a new version (`/api/v2/`).
 2. **Additive changes** (new optional fields, new endpoints) may be deployed to v1 without a version bump.
 3. **Deprecation policy:** A version is announced deprecated with a `Deprecation` response header; it is removed after a minimum 6-month notice period with a migration guide.
-4. The OpenAPI spec for each version is served at `/api/v1/openapi.json`.
+4. The OpenAPI spec is served at `/openapi.json` only in the development environment.
 5. Response envelopes follow a consistent format:
 ```json
 {

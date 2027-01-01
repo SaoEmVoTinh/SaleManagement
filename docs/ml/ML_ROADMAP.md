@@ -1,10 +1,10 @@
 # Machine Learning Roadmap & Use Case Design
-## Retail Intelligence Platform — Phase 1 Foundation
+## RETAILCORE — Enterprise Retail Intelligence — Phase 1 Foundation
 
 **Document Version:** 1.0  
 **Last Updated:** 2026-11-24  
 **Status:** Draft  
-**Scope:** Phase 1 ML capabilities for self-hosted Retail Intelligence Platform
+**Scope:** Phase 1 ML capabilities for self-hosted RETAILCORE
 
 ---
 
@@ -25,7 +25,7 @@
 
 ### 1.1 Business Objectives
 
-The ML program for the Retail Intelligence Platform is structured around three core business objectives:
+The ML program for RETAILCORE is structured around three core business objectives:
 
 | Objective | Description | Primary Use Case |
 |---|---|---|
@@ -61,7 +61,7 @@ Three core use cases are selected for Phase 1 based on data availability, busine
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Retail Intelligence Platform              │
+│                          RETAILCORE                          │
 │                                                             │
 │  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐  │
 │  │  PostgreSQL  │───▶│  Pandas ETL  │───▶│   Feature    │  │
@@ -1008,4 +1008,4 @@ SaleManangment/
 
 ---
 
-*This document is part of the Retail Intelligence Platform Phase 1 documentation suite. See also: `BRD.md`, `SRS.md`, `SYSTEM_ARCHITECTURE.md`, `USE_CASES.md`, `DB_SCHEMA.md`.*
+*This document is part of the RETAILCORE Phase 1 documentation suite. See also: `BRD.md`, `SRS.md`, `SYSTEM_ARCHITECTURE.md`, `USE_CASES.md`, `DB_SCHEMA.md`.*
